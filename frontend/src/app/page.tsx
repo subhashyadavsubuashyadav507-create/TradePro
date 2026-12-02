@@ -1,52 +1,72 @@
+
 'use client';
 
-import { motion } from 'framer-motion';
-import PriceTicker from '@/components/trading/PriceTicker';
-import OrderBook from '@/components/trading/OrderBook';
-import QuickTrade from '@/components/trading/QuickTrade';
-import DynamicTradingChart from '@/components/charts/DynamicTradingChart';
+const indices = [
+  { name: 'NIFTY 50', value: '24,850.35', change: '+0.62%', positive: true },
+  { name: 'SENSEX', value: '81,450.20', change: '+0.48%', positive: true },
+];
+
+const stocks = [
+  { name: 'Reliance Industries', symbol: 'RELIANCE', price: '₹1,245.60', change: '+1.25%', positive: true },
+  { name: 'Tata Consultancy', symbol: 'TCS', price: '₹3,420.00', change: '+0.85%', positive: true },
+  { name: 'Infosys', symbol: 'INFY', price: '₹1,520.40', change: '-0.32%', positive: false },
+  { name: 'HDFC Bank', symbol: 'HDFCBANK', price: '₹1,680.20', change: '+0.56%', positive: true },
+];
 
 export default function Home() {
   return (
-    <div className="space-y-6">
-      {/* Price Ticker */}
-      <PriceTicker />
+    <main className="space-y-6 text-slate-800">
+      <section>
+        <p className="text-sm text-slate-500">Good evening</p>
+        <h1 className="text-2xl font-bold">Welcome to India Trade Pro</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Invest simply. Learn confidently.
+        </p>
+      </section>
 
-      {/* Stats Cards */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="grid grid-cols-1 md:grid-cols-3 gap-6"
-      >
-        {[
-          { label: 'Total Volume', value: '$1.2M', change: '+12.5%' },
-          { label: 'Active Trades', value: '1,234', change: '+5.2%' },
-          { label: 'Users', value: '892', change: '+18.1%' },
-        ].map((stat, idx) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.1 }}
-            className="bg-slate-800/30 backdrop-blur-xl rounded-2xl p-6 ring-1 ring-white/10"
-          >
-            <p className="text-sm text-slate-400">{stat.label}</p>
-            <p className="text-2xl font-bold text-white mt-2">{stat.value}</p>
-            <p className="text-sm text-emerald-400 mt-1">{stat.change}</p>
-          </motion.div>
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {indices.map((item) => (
+          <div key={item.name} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-slate-500">{item.name}</p>
+            <p className="mt-2 text-2xl font-bold">{item.value}</p>
+            <p className={`mt-1 text-sm font-semibold ${item.positive ? 'text-green-600' : 'text-red-600'}`}>
+              {item.change}
+            </p>
+          </div>
         ))}
-      </motion.div>
+      </section>
 
-      {/* Main Trading Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <DynamicTradingChart />
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold">My Demo Portfolio</h2>
+        <p className="mt-2 text-sm text-slate-500">Sample investment value</p>
+        <p className="mt-1 text-3xl font-bold">₹25,000.00</p>
+        <p className="mt-2 text-sm text-green-600">+₹1,250.00 (+5.26%)</p>
+        <p className="mt-3 text-xs text-slate-400">Illustrative demo figures only</p>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-lg font-bold">Popular Indian Stocks</h2>
+        <div className="space-y-4">
+          {stocks.map((stock) => (
+            <div key={stock.symbol} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 last:border-0">
+              <div>
+                <p className="font-semibold">{stock.name}</p>
+                <p className="text-xs text-slate-500">{stock.symbol}</p>
+              </div>
+              <div className="text-right">
+                <p className="font-semibold">{stock.price}</p>
+                <p className={`text-sm ${stock.positive ? 'text-green-600' : 'text-red-600'}`}>
+                  {stock.change}
+                </p>
+              </div>
+            </div>
+          ))}
         </div>
-        <OrderBook />
-      </div>
+      </section>
 
-      {/* Quick Trade — BTC/USD, ETH/USD, SOL/USD */}
-      <QuickTrade />
-    </div>
+      <p className="rounded-xl bg-blue-50 p-3 text-xs text-blue-800">
+        Demo only: Market values and portfolio figures are illustrative, not live prices or investment advice.
+      </p>
+    </main>
   );
 }
