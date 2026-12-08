@@ -4,21 +4,15 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "node api.js && nodemon src/server.ts",
-    "build": "node api.js && tsc && cp -r src/abis "start": "node api.js && node dist/server.js"
+    "dev": "nodemon src/server.ts",
+    "build": "tsc && cp -r src/abis dist/",
+    "start": "node api.js",
     "clean": "rm -rf dist"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
     "@ethersproject/providers": "^5.8.0",
     "@prisma/client": "^7.4.0",
     "node-fetch": "^3.3.2",
-    "@types/express-rate-limit": "^5.1.3",
-    "@types/ioredis": "^4.28.10",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/socket.io": "^3.0.1",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "ethers": "^6.16.0",
