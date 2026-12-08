@@ -5,8 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "node api.js && nodemon src/server.ts",
-    "build": "node api.js && tsc && cp -r src/abis dist/",
-    "start": "node api.js && node dist/server.js",
+    "build": "node api.js && tsc && cp -r src/abis "start": "node api.js && node dist/server.js"
     "clean": "rm -rf dist"
   },
   "keywords": [],
