@@ -1,12 +1,13 @@
+
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "India Trade Pro Backend",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "nodemon src/server.ts",
-    "build": "tsc && cp -r src/abis dist/",
-    "start": "start": "node dist/server.js"
+    "dev": "nodemon --watch src --ext ts --exec ts-node src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
     "clean": "rm -rf dist"
   },
   "dependencies": {
@@ -40,3 +41,4 @@
     "typescript": "^5.9.3"
   }
 }
+
