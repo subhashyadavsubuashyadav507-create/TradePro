@@ -27,10 +27,7 @@ const PORT = process.env.PORT || 10000;
 async function startServer() {
   try {
     if (process.env.MONGODB_URI) {
-      await mongoose.connect(process.env.MONGODB_URI);
-      console.log('MongoDB connected');
-    } else {
-      console.log('Demo mode: MongoDB not connected');
+      await mongoose.connect(: MongoDB not connected');
     }
 
     app.listen(PORT, () => {
