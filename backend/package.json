@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon src/server.ts",
     "build": "tsc && cp -r src/abis dist/",
-    "start": "node api.js",
+    "start": "start": "node dist/server.js"
     "clean": "rm -rf dist"
   },
   "dependencies": {
