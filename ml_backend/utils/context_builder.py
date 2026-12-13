@@ -1,132 +1,126 @@
+
 from typing import Dict, Any
-import asyncio
 import logging
 
 logger = logging.getLogger(__name__)
 
-# Import predictor and sentiment analyzer
 try:
     from predictor.price_predictor import predictor
-    from predictor.sentiment import sentiment_analyzer
 except ImportError:
     predictor = None
+
+try:
+    from predictor.sentiment import sentiment_analyzer
+except ImportError:
     sentiment_analyzer = None
 
 
 async def build_context(ticker: str) -> Dict[str, Any]:
     """
-    Fetch all data needed for agents using real market data
-    Falls back to mock data if dependencies unavailable
+    Build context using available market and news data.
+    Missing data remains unavailable; no fake market values.
     """
+
+    normalized = ticker.upper().strip().replace("/", "")
+
     context = {
-        'sentiment_scores': {},
-        'fundamentals': {},
-        'technicals': {},
-        'macro': {},
-        'risk': {},
-        'prediction': {}
+        "sentiment_scores": {
+            "finbert": None,
+            "reddit": None,
+            "news": None,
+            "overall": None,
+            "label": "UNAVAILABLE",
+            "news_count": 0
+        },
+        "fundamentals": {},
+        "technicals": {},
+        "macro": {},
+        "risk": {},
+        "prediction": {},
+        "data_status": {
+            "market": "unavailable",
+            "news": "unavailable",
+            "fundamentals": "unavailable",
+            "macro": "unavailable"
+        }
     }
-    
-    # Normalize ticker
-    normalized = ticker.upper().replace('/', '')
-    
-    try:
-        # Get prediction data
-        if predictor:
+
+    # Market prediction and technical indicators
+    if predictor is not None:
+        try:
             pred = predictor.predict(normalized, horizon=7)
-            context['prediction'] = pred
-            
-            # Extract technicals from prediction
-            if 'technicals' in pred:
-                context['technicals'] = {
-                    'rsi': pred['technicals'].get('rsi', 50),
-                    'macd': pred['technicals'].get('macd', 0),
-                    'macd_signal': pred['technicals'].get('macd_signal', 0),
-                    'moving_avg': pred['technicals'].get('ma_30', 0),
-                    'current_price': pred.get('current_price', 0),
-                    'ma_7': pred['technicals'].get('ma_7', 0),
-                    'ma_30': pred['technicals'].get('ma_30', 0),
-                    'volatility': pred['technicals'].get('volatility_7d', 2.5),
-                    'bb_position': pred['technicals'].get('bb_position', 0.5)
-                }
-            
-            # Add risk metrics
-            context['risk'] = {
-                'volatility': pred['technicals'].get('volatility_7d', 2.5) if 'technicals' in pred else 2.5,
-                'max_drawdown': 15.0,  # Would need historical calculation
-                'value_at_risk': pred['technicals'].get('volatility_7d', 2.5) * 2 if 'technicals' in pred else 5.0
+
+            context["prediction"] = pred
+            technicals = pred.get("technicals", {})
+
+            context["technicals"] = {
+                "rsi": technicals.get("rsi"),
+                "macd": technicals.get("macd"),
+                "macd_signal": technicals.get("macd_signal"),
+                "moving_avg": technicals.get("ma_30"),
+                "current_price": pred.get("current_price"),
+                "ma_7": technicals.get("ma_7"),
+                "ma_30": technicals.get("ma_30"),
+                "volatility": technicals.get("volatility_7d"),
+                "bb_position": technicals.get("bb_position")
             }
-        
-        # Get sentiment data
-        if sentiment_analyzer:
-            sentiment = sentiment_analyzer.get_aggregate_sentiment(normalized)
-            context['sentiment_scores'] = {
-                'overall': sentiment.get('overall_score', 0),
-                'label': sentiment.get('overall_sentiment', 'NEUTRAL'),
-                'news_count': sentiment.get('article_count', 0),
-                'positive_ratio': sentiment.get('positive_count', 0) / max(sentiment.get('article_count', 1), 1)
+
+            volatility = technicals.get("volatility_7d")
+
+            context["risk"] = {
+                "volatility": volatility,
+                "max_drawdown": None,
+                "value_at_risk": (
+                    volatility * 2
+                    if volatility is not None else None
+                )
             }
-        
-        # Add fundamentals (mock for now - would need external API)
-        context['fundamentals'] = {
-            'pe_ratio': 18.5,
-            'earnings_growth': 12.3,
-            'insider_trades': 5,
-            'market_cap': 'Large'
-        }
-        
-        # Add macro data (mock - would need FRED API or similar)
-        context['macro'] = {
-            'interest_rate': 4.5,
-            'inflation': 3.2,
-            'market_regime': 'neutral',
-            'vix': 15.5
-        }
-        
-    except Exception as e:
-        logger.error(f"Error building context for {ticker}: {e}")
-        # Return default mock data on error
-        return _get_mock_context()
-    
+
+            context["data_status"]["market"] = "available"
+
+        except Exception as error:
+            logger.warning(
+                "Market data unavailable for %s: %s",
+                normalized,
+                error
+            )
+
+    # News and sentiment
+    if sentiment_analyzer is not None:
+        try:
+            sentiment = sentiment_analyzer.get_aggregate_sentiment(
+                normalized
+            )
+
+            score = sentiment.get("overall_score")
+
+            context["sentiment_scores"] = {
+                "finbert": None,
+                "reddit": None,
+                "news": score,
+                "overall": score,
+                "label": sentiment.get(
+                    "overall_sentiment",
+                    "UNAVAILABLE"
+                ),
+                "news_count": sentiment.get("article_count", 0),
+                "positive_ratio": (
+                    sentiment.get("positive_count", 0)
+                    / max(sentiment.get("article_count", 0), 1)
+                )
+            }
+
+            if sentiment.get("article_count", 0) > 0:
+                context["data_status"]["news"] = "available"
+
+        except Exception as error:
+            logger.warning(
+                "News unavailable for %s: %s",
+                normalized,
+                error
+            )
+
+    # Fundamentals and macro remain unavailable until connected
+    # to verified external data providers.
+
     return context
-
-
-def _get_mock_context() -> Dict[str, Any]:
-    """Return mock context data as fallback"""
-    return {
-        'sentiment_scores': {
-            'overall': 0.35,
-            'label': 'POSITIVE',
-            'news_count': 5,
-            'positive_ratio': 0.6
-        },
-        'fundamentals': {
-            'pe_ratio': 18.5,
-            'earnings_growth': 12.3,
-            'insider_trades': 5,
-            'market_cap': 'Large'
-        },
-        'technicals': {
-            'rsi': 45,
-            'macd': 0.02,
-            'macd_signal': 0.01,
-            'moving_avg': 175.50,
-            'current_price': 178.30,
-            'ma_7': 176.50,
-            'ma_30': 175.50,
-            'volatility': 2.5,
-            'bb_position': 0.55
-        },
-        'macro': {
-            'interest_rate': 4.5,
-            'inflation': 3.2,
-            'market_regime': 'neutral',
-            'vix': 15.5
-        },
-        'risk': {
-            'volatility': 22.5,
-            'max_drawdown': 18.0,
-            'value_at_risk': 4.2
-        },
-        'prediction': {}
-    }
