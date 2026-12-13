@@ -1,27 +1,39 @@
+
 import os
+from pathlib import Path
+
 from dotenv import load_dotenv
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
 from api.routes import router
-import uvicorn
 
 load_dotenv()
 
-app = FastAPI(title="TradePro AI Agents")
+app = FastAPI(title="India Trade Pro AI Agents")
 
-# Serve static files
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# Static files (only mount when directory exists)
+static_dir = Path(__file__).resolve().parent / "static"
 
-# CORS configuration - support multiple origins
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+if static_dir.is_dir():
+    app.mount(
+        "/static",
+        StaticFiles(directory=str(static_dir)),
+        name="static"
+    )
+
+# CORS configuration
+frontend_url = os.getenv("FRONTEND_URL", "").strip()
+
 allowed_origins = [
-    FRONTEND_URL,
+    frontend_url,
     "http://localhost:3000",
     "http://localhost:3001",
-    "https://tradepros.vercel.app",
+    "https://trade-pro-indol.vercel.app",
+    "https://india-trade-pro-app.vercel.app",
 ]
-# Remove duplicates and empty strings
+
 allowed_origins = list(set(filter(None, allowed_origins)))
 
 app.add_middleware(
@@ -34,19 +46,32 @@ app.add_middleware(
 
 app.include_router(router)
 
+
 @app.get("/")
 async def root():
-    return {"message": "TradePro AI Agents API", "status": "running"}
+    return {
+        "message": "India Trade Pro AI Backend is running",
+        "status": "running"
+    }
+
 
 @app.get("/health")
 async def health_check():
     return {
         "status": "ok",
         "message": "Backend is healthy",
-        "service": "TradePro ML Backend"
+        "service": "India Trade Pro ML Backend"
     }
+
 
 if __name__ == "__main__":
     host = os.getenv("HOST", "0.0.0.0")
     port = int(os.getenv("PORT", "8000"))
-    uvicorn.run("main:app", host=host, port=port, reload=True)
+
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host=host,
+        port=port
+    )
