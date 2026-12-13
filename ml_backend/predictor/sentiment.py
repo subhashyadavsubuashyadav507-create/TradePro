@@ -1,12 +1,16 @@
+
 """
-Sentiment Analysis for Financial News
-Uses keyword-based and optional transformer models
+India Trade Pro - Financial News Sentiment Analyzer
+Uses RSS news feeds and keyword-based sentiment analysis.
+Does not generate fake news.
 """
+
 import os
 import re
-from typing import Dict, List, Any
-from datetime import datetime
 import logging
+from datetime import datetime, timezone
+from typing import Dict, List, Any
+from urllib.parse import quote
 
 try:
     import feedparser
@@ -18,162 +22,210 @@ logger = logging.getLogger(__name__)
 
 
 class SentimentAnalyzer:
-    """Analyze sentiment of financial news and text"""
-    
-    # Keyword-based sentiment words
+
+    INDIAN_STOCKS = {
+        "RELIANCE": "RELIANCE.NS",
+        "TCS": "TCS.NS",
+        "INFY": "INFY.NS",
+        "HDFCBANK": "HDFCBANK.NS",
+        "ICICIBANK": "ICICIBANK.NS",
+        "SBIN": "SBIN.NS",
+        "BHARTIARTL": "BHARTIARTL.NS",
+        "ITC": "ITC.NS",
+        "LT": "LT.NS",
+        "AXISBANK": "AXISBANK.NS",
+        "KOTAKBANK": "KOTAKBANK.NS",
+        "WIPRO": "WIPRO.NS",
+        "HCLTECH": "HCLTECH.NS",
+        "MARUTI": "MARUTI.NS",
+        "TATAMOTORS": "TATAMOTORS.NS",
+        "SUNPHARMA": "SUNPHARMA.NS",
+        "TITAN": "TITAN.NS",
+        "ULTRACEMCO": "ULTRACEMCO.NS",
+        "ASIANPAINT": "ASIANPAINT.NS",
+        "BAJFINANCE": "BAJFINANCE.NS",
+    }
+
     POSITIVE_WORDS = {
-        'surge', 'jump', 'rally', 'gain', 'rise', 'bull', 'bullish', 'growth',
-        'profit', 'beat', 'exceed', 'outperform', 'buy', 'upgrade', 'strong',
-        'positive', 'optimistic', 'recover', 'boom', 'soar', 'climb', 'advance',
-        'breakthrough', 'innovation', 'success', 'record', 'high', 'best'
+        "surge", "jump", "rally", "gain", "rise", "bullish",
+        "growth", "profit", "beat", "outperform", "upgrade",
+        "strong", "positive", "optimistic", "recover", "soar",
+        "breakthrough", "success", "record", "high", "buy",
+        "expansion", "revenue", "dividend", "approval"
     }
-    
+
     NEGATIVE_WORDS = {
-        'crash', 'plunge', 'fall', 'drop', 'decline', 'bear', 'bearish', 'loss',
-        'miss', 'fail', 'underperform', 'sell', 'downgrade', 'weak', 'negative',
-        'pessimistic', 'recession', 'bust', 'sink', 'slide', 'retreat', 'warning',
-        'concern', 'risk', 'fear', 'uncertain', 'volatile', 'worst', 'low'
+        "crash", "plunge", "fall", "drop", "decline", "bearish",
+        "loss", "miss", "fail", "underperform", "downgrade",
+        "weak", "negative", "recession", "warning", "concern",
+        "risk", "fear", "uncertain", "volatile", "worst",
+        "fraud", "debt", "default", "investigation"
     }
-    
-    # RSS feed sources (read from env, with defaults)
+
     NEWS_FEEDS = {
-        'yahoo': os.getenv('YAHOO_RSS_URL', 'https://feeds.finance.yahoo.com/rss/2.0/headline?s={symbol}&region=US&lang=en-US'),
-        'seeking_alpha': os.getenv('SEEKING_ALPHA_RSS_URL', 'https://seekingalpha.com/api/sa/combined/{symbol}.xml'),
+        "Google News": (
+            "https://news.google.com/rss/search?q={symbol}+stock&hl=en-IN&gl=IN&ceid=IN:en"
+        )
     }
-    
-    def __init__(self):
-        self.cache = {}
-    
+
+    def normalize_symbol(self, symbol: str) -> str:
+        symbol = symbol.strip().upper()
+
+        if symbol in self.INDIAN_STOCKS:
+            return self.INDIAN_STOCKS[symbol]
+
+        return symbol
+
     def analyze_text(self, text: str) -> Dict[str, Any]:
-        """Analyze sentiment of a text string"""
+
         if not text:
-            return {'score': 0, 'label': 'NEUTRAL', 'confidence': 0.5}
-        
-        text_lower = text.lower()
-        words = set(re.findall(r'\b\w+\b', text_lower))
-        
-        positive_count = len(words & self.POSITIVE_WORDS)
-        negative_count = len(words & self.NEGATIVE_WORDS)
-        total_sentiment_words = positive_count + negative_count
-        
-        if total_sentiment_words == 0:
-            return {'score': 0, 'label': 'NEUTRAL', 'confidence': 0.5}
-        
-        # Score from -1 (very negative) to +1 (very positive)
-        score = (positive_count - negative_count) / max(total_sentiment_words, 1)
-        
-        # Normalize confidence based on how many sentiment words found
-        confidence = min(0.5 + (total_sentiment_words * 0.1), 0.95)
-        
+            return {
+                "score": 0,
+                "label": "NEUTRAL",
+                "confidence": 0
+            }
+
+        words = set(re.findall(r"\b[a-zA-Z]+\b", text.lower()))
+
+        positive = len(words & self.POSITIVE_WORDS)
+        negative = len(words & self.NEGATIVE_WORDS)
+
+        total = positive + negative
+
+        if total == 0:
+            return {
+                "score": 0,
+                "label": "NEUTRAL",
+                "confidence": 0.3
+            }
+
+        score = (positive - negative) / total
+
         if score > 0.2:
-            label = 'POSITIVE'
+            label = "POSITIVE"
         elif score < -0.2:
-            label = 'NEGATIVE'
+            label = "NEGATIVE"
         else:
-            label = 'NEUTRAL'
-        
+            label = "NEUTRAL"
+
+        confidence = min(0.5 + total * 0.1, 0.85)
+
         return {
-            'score': round(score, 3),
-            'label': label,
-            'confidence': round(confidence, 3),
-            'positive_words': positive_count,
-            'negative_words': negative_count
+            "score": round(score, 3),
+            "label": label,
+            "confidence": round(confidence, 3),
+            "positive_words": positive,
+            "negative_words": negative
         }
-    
-    def fetch_news(self, symbol: str, max_items: int = 10) -> List[Dict[str, Any]]:
-        """Fetch news articles for a symbol"""
+
+    def fetch_news(
+        self,
+        symbol: str,
+        max_items: int = 10
+    ) -> List[Dict[str, Any]]:
+
         if feedparser is None:
-            logger.warning("feedparser not installed, using mock news")
-            return self._generate_mock_news(symbol)
-        
+            logger.error("feedparser is not installed")
+            return []
+
+        normalized = self.normalize_symbol(symbol)
+        search_symbol = normalized.replace(".NS", "").replace(".BO", "")
+
         articles = []
-        normalized_symbol = symbol.upper().replace('/', '').replace('-USD', '')
-        
-        for source, url_template in self.NEWS_FEEDS.items():
+        seen_links = set()
+
+        for source, template in self.NEWS_FEEDS.items():
+
             try:
-                url = url_template.format(symbol=normalized_symbol)
+                url = template.format(
+                    symbol=quote(search_symbol)
+                )
+
                 feed = feedparser.parse(url)
-                
-                for entry in feed.entries[:max_items]:
-                    title = entry.get('title', '')
+
+                for entry in feed.entries:
+
+                    title = entry.get("title", "").strip()
+                    link = entry.get("link", "")
+
+                    if not title or link in seen_links:
+                        continue
+
+                    seen_links.add(link)
+
                     sentiment = self.analyze_text(title)
-                    
+
                     articles.append({
-                        'title': title,
-                        'source': source.replace('_', ' ').title(),
-                        'link': entry.get('link', ''),
-                        'published': entry.get('published', ''),
-                        'sentiment': sentiment['label'],
-                        'sentiment_score': sentiment['score']
+                        "title": title,
+                        "source": source,
+                        "link": link,
+                        "published": entry.get("published", ""),
+                        "sentiment": sentiment["label"],
+                        "sentiment_score": sentiment["score"],
+                        "confidence": sentiment["confidence"]
                     })
-            except Exception as e:
-                logger.warning(f"Failed to fetch from {source}: {e}")
-        
-        # If no articles found, return mock data
-        if not articles:
-            return self._generate_mock_news(symbol)
-        
-        return articles[:max_items]
-    
-    def _generate_mock_news(self, symbol: str) -> List[Dict[str, Any]]:
-        """Generate mock news for testing"""
-        mock_headlines = [
-            (f"{symbol} Shows Strong Momentum as Bulls Take Control", 'POSITIVE'),
-            (f"Analysts Upgrade {symbol} Price Target Following Earnings Beat", 'POSITIVE'),
-            (f"{symbol} Faces Headwinds Amid Market Uncertainty", 'NEGATIVE'),
-            (f"Technical Analysis: {symbol} Trading Near Key Support Levels", 'NEUTRAL'),
-            (f"Institutional Investors Increase {symbol} Holdings", 'POSITIVE'),
-        ]
-        
-        articles = []
-        for i, (headline, sentiment) in enumerate(mock_headlines):
-            score = 0.5 if sentiment == 'POSITIVE' else (-0.5 if sentiment == 'NEGATIVE' else 0)
-            articles.append({
-                'title': headline,
-                'source': 'Market Analysis',
-                'link': f'https://example.com/news/{i}',
-                'published': datetime.now().isoformat(),
-                'sentiment': sentiment,
-                'sentiment_score': score
-            })
-        
-        return articles
-    
-    def get_aggregate_sentiment(self, symbol: str) -> Dict[str, Any]:
-        """Get aggregate sentiment score for a symbol"""
+
+                    if len(articles) >= max(1, min(max_items, 30)):
+                        break
+
+            except Exception as error:
+                logger.warning(
+                    "News fetch failed for %s: %s",
+                    source,
+                    error
+                )
+
+        return articles[:max(1, min(max_items, 30))]
+
+    def get_aggregate_sentiment(
+        self,
+        symbol: str
+    ) -> Dict[str, Any]:
+
         articles = self.fetch_news(symbol)
-        
+
         if not articles:
             return {
-                'symbol': symbol,
-                'overall_sentiment': 'NEUTRAL',
-                'overall_score': 0,
-                'confidence': 0.5,
-                'article_count': 0
+                "symbol": symbol.upper(),
+                "overall_sentiment": "UNAVAILABLE",
+                "overall_score": None,
+                "confidence": 0,
+                "article_count": 0,
+                "message": "No verified news articles available.",
+                "timestamp": datetime.now(timezone.utc).isoformat()
             }
-        
-        scores = [a['sentiment_score'] for a in articles]
-        avg_score = sum(scores) / len(scores)
-        
-        if avg_score > 0.15:
-            overall = 'POSITIVE'
-        elif avg_score < -0.15:
-            overall = 'NEGATIVE'
+
+        scores = [article["sentiment_score"] for article in articles]
+
+        average = sum(scores) / len(scores)
+
+        if average > 0.15:
+            overall = "POSITIVE"
+        elif average < -0.15:
+            overall = "NEGATIVE"
         else:
-            overall = 'NEUTRAL'
-        
+            overall = "NEUTRAL"
+
         return {
-            'symbol': symbol,
-            'overall_sentiment': overall,
-            'overall_score': round(avg_score, 3),
-            'confidence': round(min(0.5 + len(articles) * 0.05, 0.9), 2),
-            'article_count': len(articles),
-            'positive_count': sum(1 for a in articles if a['sentiment'] == 'POSITIVE'),
-            'negative_count': sum(1 for a in articles if a['sentiment'] == 'NEGATIVE'),
-            'neutral_count': sum(1 for a in articles if a['sentiment'] == 'NEUTRAL'),
-            'timestamp': datetime.now().isoformat()
+            "symbol": symbol.upper(),
+            "overall_sentiment": overall,
+            "overall_score": round(average, 3),
+            "confidence": round(
+                sum(a["confidence"] for a in articles) / len(articles),
+                3
+            ),
+            "article_count": len(articles),
+            "positive_count": sum(
+                a["sentiment"] == "POSITIVE" for a in articles
+            ),
+            "negative_count": sum(
+                a["sentiment"] == "NEGATIVE" for a in articles
+            ),
+            "neutral_count": sum(
+                a["sentiment"] == "NEUTRAL" for a in articles
+            ),
+            "timestamp": datetime.now(timezone.utc).isoformat()
         }
 
 
-# Global analyzer instance
 sentiment_analyzer = SentimentAnalyzer()
