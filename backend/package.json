@@ -1,7 +1,8 @@
 
 {
-  "name": "backend",
+  "name": "india-trade-pro-backend",
   "version": "1.0.0",
+  "private": true,
   "description": "India Trade Pro Backend",
   "main": "dist/server.js",
   "scripts": {
@@ -9,6 +10,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "clean": "rm -rf dist"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "@ethersproject/providers": "^5.8.0",
@@ -32,6 +36,7 @@
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/mongodb": "^4.0.6",
     "@types/node": "^25.2.3",
     "@types/pg": "^8.16.0",
@@ -41,4 +46,3 @@
     "typescript": "^5.9.3"
   }
 }
-
