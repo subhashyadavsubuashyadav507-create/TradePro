@@ -2,26 +2,13 @@
 import { Router, Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
-import { BlockchainService } from '../services/blockchain.service';
 import Trade from '../models/Trade.model';
+import { VALID_STOCK_SYMBOLS } from '../models/Trade.model';
 import User from '../models/User.model';
 
 const router = Router();
 
-let blockchainService: BlockchainService | null = null;
-
-try {
-  blockchainService = new BlockchainService();
-} catch (error) {
-  console.warn('Read-only blockchain service unavailable:', error);
-}
-
-const VALID_SYMBOLS = new Set([
-  'BTC/USD',
-  'ETH/USD',
-  'SOL/USD'
-]);
-
+const VALID_SYMBOLS = new Set<string>(VALID_STOCK_SYMBOLS);
 const VALID_SIDES = new Set(['BUY', 'SELL']);
 
 function getUser(req: Request) {
@@ -46,7 +33,7 @@ function parsePagination(req: Request) {
       : 50,
     offset: Number.isInteger(offsetValue) && offsetValue >= 0
       ? offsetValue
-      : 0
+      : 0,
   };
 }
 
@@ -55,11 +42,17 @@ function validateTrade(body: any): string | null {
     return 'Invalid trade request';
   }
 
-  if (!VALID_SYMBOLS.has(body.symbol)) {
-    return 'Unsupported trading symbol';
+  if (
+    typeof body.symbol !== 'string' ||
+    !VALID_SYMBOLS.has(body.symbol.trim().toUpperCase())
+  ) {
+    return 'Unsupported Indian stock symbol';
   }
 
-  if (!VALID_SIDES.has(body.side)) {
+  if (
+    typeof body.side !== 'string' ||
+    !VALID_SIDES.has(body.side.toUpperCase())
+  ) {
     return 'Side must be BUY or SELL';
   }
 
@@ -74,7 +67,7 @@ function validateTrade(body: any): string | null {
 
   if (
     typeof body.quantity !== 'number' ||
-    !Number.isFinite(body.quantity) ||
+    !Number.isInteger(body.quantity) ||
     body.quantity <= 0 ||
     body.quantity > 1_000_000
   ) {
@@ -84,16 +77,16 @@ function validateTrade(body: any): string | null {
   return null;
 }
 
-// Basic health check
+// Demo API health check
 router.get('/test', (_req: Request, res: Response) => {
   return res.json({
     success: true,
-    message: 'India Trade Pro demo trade routes are working',
-    mode: 'DEMO'
+    message: 'India Trade Pro Indian stock demo routes are working',
+    mode: 'DEMO',
   });
 });
 
-// Create a demo trade. This does not execute a real order.
+// Create a demo trade. No real order or payment is executed.
 router.post('/verify', authenticate, async (req: Request, res: Response) => {
   try {
     const user = getUser(req);
@@ -102,7 +95,7 @@ router.post('/verify', authenticate, async (req: Request, res: Response) => {
     if (!user || !userId) {
       return res.status(401).json({
         success: false,
-        error: 'Authentication required'
+        error: 'Authentication required',
       });
     }
 
@@ -111,7 +104,7 @@ router.post('/verify', authenticate, async (req: Request, res: Response) => {
     if (validationError) {
       return res.status(400).json({
         success: false,
-        error: validationError
+        error: validationError,
       });
     }
 
@@ -120,11 +113,11 @@ router.post('/verify', authenticate, async (req: Request, res: Response) => {
     const trade = await Trade.create({
       userId,
       walletAddress,
-      symbol: req.body.symbol,
-      side: req.body.side,
+      symbol: req.body.symbol.trim().toUpperCase(),
+      side: req.body.side.toUpperCase(),
       price: req.body.price,
       quantity: req.body.quantity,
-      status: 'DEMO'
+      status: 'DEMO',
     });
 
     await User.findOneAndUpdate(
@@ -133,12 +126,12 @@ router.post('/verify', authenticate, async (req: Request, res: Response) => {
         $set: { lastLogin: new Date() },
         $setOnInsert: {
           walletAddress,
-          createdAt: new Date()
+          createdAt: new Date(),
         },
         $inc: {
           tradeCount: 1,
-          totalVolume: req.body.price * req.body.quantity
-        }
+          totalVolume: req.body.price * req.body.quantity,
+        },
       },
       { upsert: true }
     );
@@ -147,21 +140,19 @@ router.post('/verify', authenticate, async (req: Request, res: Response) => {
       success: true,
       mode: 'DEMO',
       message: 'Demo trade record created. No real order or payment was made.',
-      data: {
-        trade
-      }
+      data: { trade },
     });
   } catch (error) {
     console.error('Demo trade creation failed:', error);
 
     return res.status(500).json({
       success: false,
-      error: 'Could not create demo trade'
+      error: 'Could not create demo trade',
     });
   }
 });
 
-// Get only the authenticated user's trade history.
+// Get authenticated user's own trade history.
 router.get('/history', authenticate, async (req: Request, res: Response) => {
   try {
     const userId = getOwnerId(req);
@@ -169,7 +160,7 @@ router.get('/history', authenticate, async (req: Request, res: Response) => {
     if (!userId) {
       return res.status(401).json({
         success: false,
-        error: 'Authentication required'
+        error: 'Authentication required',
       });
     }
 
@@ -191,35 +182,34 @@ router.get('/history', authenticate, async (req: Request, res: Response) => {
           total,
           limit,
           offset,
-          hasMore: offset + limit < total
-        }
-      }
+          hasMore: offset + limit < total,
+        },
+      },
     });
   } catch (error) {
     console.error('Trade history failed:', error);
 
     return res.status(500).json({
       success: false,
-      error: 'Could not load trade history'
+      error: 'Could not load trade history',
     });
   }
 });
 
-// Backward-compatible history URL, but only for the logged-in owner.
+// Backward-compatible history route, restricted to the authenticated owner.
 router.get('/history/:userId', authenticate, async (req: Request, res: Response) => {
   const ownerId = getOwnerId(req);
-  const requestedId = req.params.userId;
 
-  if (!ownerId || requestedId !== ownerId) {
+  if (!ownerId || req.params.userId !== ownerId) {
     return res.status(403).json({
       success: false,
-      error: 'You can only access your own trade history'
+      error: 'You can only access your own trade history',
     });
   }
 
-  const { limit, offset } = parsePagination(req);
-
   try {
+    const { limit, offset } = parsePagination(req);
+
     const trades = await Trade.find({ userId: ownerId })
       .sort({ createdAt: -1 })
       .limit(limit)
@@ -236,38 +226,38 @@ router.get('/history/:userId', authenticate, async (req: Request, res: Response)
           total,
           limit,
           offset,
-          hasMore: offset + limit < total
-        }
-      }
+          hasMore: offset + limit < total,
+        },
+      },
     });
   } catch (error) {
     console.error('Trade history failed:', error);
 
     return res.status(500).json({
       success: false,
-      error: 'Could not load trade history'
+      error: 'Could not load trade history',
     });
   }
 });
 
-// Get trades for the authenticated user's own wallet only.
+// Get only the authenticated user's wallet trades.
 router.get('/wallet/:walletAddress', authenticate, async (req: Request, res: Response) => {
   const user = getUser(req);
 
   if (!user) {
     return res.status(401).json({
       success: false,
-      error: 'Authentication required'
+      error: 'Authentication required',
     });
   }
 
-  const requestedWallet = req.params.walletAddress.toLowerCase();
+  const requestedWallet = String(req.params.walletAddress).toLowerCase();
   const ownWallet = user.walletAddress.toLowerCase();
 
   if (requestedWallet !== ownWallet) {
     return res.status(403).json({
       success: false,
-      error: 'You can only access your own wallet trades'
+      error: 'You can only access your own wallet trades',
     });
   }
 
@@ -280,7 +270,7 @@ router.get('/wallet/:walletAddress', authenticate, async (req: Request, res: Res
       .skip(offset);
 
     const total = await Trade.countDocuments({
-      walletAddress: ownWallet
+      walletAddress: ownWallet,
     });
 
     return res.json({
@@ -292,102 +282,47 @@ router.get('/wallet/:walletAddress', authenticate, async (req: Request, res: Res
           total,
           limit,
           offset,
-          hasMore: offset + limit < total
-        }
-      }
+          hasMore: offset + limit < total,
+        },
+      },
     });
   } catch (error) {
     console.error('Wallet trades failed:', error);
 
     return res.status(500).json({
       success: false,
-      error: 'Could not load wallet trades'
+      error: 'Could not load wallet trades',
     });
   }
 });
 
-// Read-only blockchain proof lookup.
-router.get('/proof/:tradeHash', async (req: Request, res: Response) => {
-  if (!blockchainService) {
-    return res.status(503).json({
-      success: false,
-      error: 'Blockchain lookup is unavailable'
-    });
-  }
-
-  try {
-    const proof = await blockchainService.getTradeProof(
-      req.params.tradeHash
-    );
-
-    return res.json({
-      success: true,
-      data: { blockchain: proof }
-    });
-  } catch (error) {
-    console.error('Trade proof lookup failed:', error);
-
-    return res.status(400).json({
-      success: false,
-      error: 'Could not retrieve blockchain proof'
-    });
-  }
-});
-
-router.get('/verified/:tradeHash', async (req: Request, res: Response) => {
-  if (!blockchainService) {
-    return res.status(503).json({
-      success: false,
-      error: 'Blockchain lookup is unavailable'
-    });
-  }
-
-  try {
-    const isVerified = await blockchainService.isTradeVerified(
-      req.params.tradeHash
-    );
-
-    return res.json({
-      success: true,
-      data: {
-        tradeHash: req.params.tradeHash,
-        isVerified
-      }
-    });
-  } catch (error) {
-    console.error('Verification lookup failed:', error);
-
-    return res.status(500).json({
-      success: false,
-      error: 'Could not check blockchain verification'
-    });
-  }
-});
-
-// Authenticated database statistics.
+// User-specific demo statistics only.
 router.get('/stats', authenticate, async (req: Request, res: Response) => {
-  if (!getUser(req)) {
-    return res.status(401).json({
-      success: false,
-      error: 'Authentication required'
-    });
-  }
-
   try {
-    const totalTrades = await Trade.countDocuments();
-    const totalUsers = await User.countDocuments();
+    const userId = getOwnerId(req);
 
-    const volumeStats = await Trade.aggregate([
-      {
-        $group: {
-          _id: null,
-          totalVolume: {
-            $sum: { $multiply: ['$price', '$quantity'] }
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required',
+      });
+    }
+
+    const [totalTrades, volumeStats] = await Promise.all([
+      Trade.countDocuments({ userId }),
+      Trade.aggregate([
+        { $match: { userId } },
+        {
+          $group: {
+            _id: null,
+            totalVolume: {
+              $sum: { $multiply: ['$price', '$quantity'] },
+            },
+            avgPrice: { $avg: '$price' },
+            totalQuantity: { $sum: '$quantity' },
           },
-          avgPrice: { $avg: '$price' },
-          totalQuantity: { $sum: '$quantity' }
-        }
-      }
+        },
+      ]),
     ]);
 
     return res.json({
@@ -395,66 +330,67 @@ router.get('/stats', authenticate, async (req: Request, res: Response) => {
       mode: 'DEMO',
       data: {
         totalTrades,
-        totalUsers,
         volume: volumeStats[0] || {
           totalVolume: 0,
           avgPrice: 0,
-          totalQuantity: 0
-        }
-      }
+          totalQuantity: 0,
+        },
+      },
     });
   } catch (error) {
     console.error('Trade statistics failed:', error);
 
     return res.status(500).json({
       success: false,
-      error: 'Could not load statistics'
+      error: 'Could not load statistics',
     });
   }
 });
 
-// Get one trade only if it belongs to the authenticated user.
+// Get one trade belonging to the authenticated user.
 router.get('/:tradeId', authenticate, async (req: Request, res: Response) => {
   const userId = getOwnerId(req);
 
   if (!userId) {
     return res.status(401).json({
       success: false,
-      error: 'Authentication required'
+      error: 'Authentication required',
     });
   }
 
-  if (!Types.ObjectId.isValid(req.params.tradeId)) {
+  const tradeId = String(req.params.tradeId);
+
+  if (!Types.ObjectId.isValid(tradeId)) {
     return res.status(400).json({
       success: false,
-      error: 'Invalid trade ID'
+      error: 'Invalid trade ID',
     });
   }
 
   try {
     const trade = await Trade.findOne({
-      _id: req.params.tradeId,
-      userId
+      _id: tradeId,
+      userId,
     });
 
     if (!trade) {
       return res.status(404).json({
         success: false,
-        error: 'Trade not found'
+        error: 'Trade not found',
       });
     }
 
     return res.json({
       success: true,
       mode: 'DEMO',
-      data: trade
+      data: trade,
     });
   } catch (error) {
     console.error('Trade lookup failed:', error);
 
     return res.status(500).json({
       success: false,
-      error: 'Could not load trade'
+      error: 'Could not load trade',
     });
   }
 });
