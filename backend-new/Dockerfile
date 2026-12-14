@@ -7,9 +7,8 @@ COPY package*.json ./
 
 RUN npm install --omit=dev
 
-COPY backend-new/server.js ./server.js
+COPY server.js ./server.js
 
 EXPOSE 10000
 
 CMD ["npm", "start"]
-
