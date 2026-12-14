@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useWebSocket, type MarketData } from './useWebSocket';
 
 export interface PriceData {
   symbol: string;
@@ -9,6 +10,7 @@ export interface PriceData {
   change24h: number;
   volume: number;
   timestamp: number;
+  source?: 'DEMO' | 'LIVE';
 }
 
 export interface OrderBookData {
@@ -41,9 +43,9 @@ const createDemoPrices = (): Record<string, PriceData> => {
   ];
 
   return Object.fromEntries(
-    stocks.map(stock => [
+    stocks.map((stock) => [
       stock.symbol,
-      { ...stock, timestamp }
+      { ...stock, timestamp, source: 'DEMO' as const },
     ])
   );
 };
@@ -57,15 +59,37 @@ export const useRealTimeData = () => {
   const [recentTrades] = useState<TradeData[]>([]);
   const [lastTrade] = useState<TradeData | null>(null);
 
+  const { marketData, isConnected, connectionError } = useWebSocket();
+
   useEffect(() => {
-    setPrices(createDemoPrices());
-  }, []);
+    if (!marketData) return;
+
+    const liveData: MarketData = marketData;
+    const symbol = liveData.symbol.trim().toUpperCase();
+
+    if (!symbol || !Number.isFinite(liveData.price) || liveData.price <= 0) {
+      return;
+    }
+
+    setPrices((previous) => ({
+      ...previous,
+      [symbol]: {
+        symbol,
+        price: liveData.price,
+        change24h: liveData.change24h ?? previous[symbol]?.change24h ?? 0,
+        volume: liveData.volume ?? previous[symbol]?.volume ?? 0,
+        timestamp: liveData.timestamp ?? Date.now(),
+        source: 'LIVE',
+      },
+    }));
+  }, [marketData]);
 
   return {
     prices,
     orderBooks,
     recentTrades,
     lastTrade,
-    isConnected: false,
+    isConnected,
+    connectionError,
   };
 };
