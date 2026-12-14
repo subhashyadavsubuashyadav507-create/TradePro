@@ -1,9 +1,14 @@
 
-import { Request, Response, NextFunction } from 'express';
+import {
+  Request,
+  Response,
+  NextFunction
+} from 'express';
 import jwt from 'jsonwebtoken';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
+    userId?: string;
     walletAddress: string;
     iat?: number;
     exp?: number;
@@ -11,37 +16,45 @@ export interface AuthenticatedRequest extends Request {
 }
 
 export function authenticate(
-  req: AuthenticatedRequest,
+  req: Request,
   res: Response,
   next: NextFunction
-) {
+): void {
+  const authReq = req as AuthenticatedRequest;
   const header = req.headers.authorization;
 
   if (!header) {
-    return res.status(401).json({
+    res.status(401).json({
       success: false,
       error: 'Authorization header missing'
     });
+    return;
   }
 
   const parts = header.split(' ');
 
-  if (parts.length !== 2 || parts[0] !== 'Bearer' || !parts[1]) {
-    return res.status(401).json({
+  if (
+    parts.length !== 2 ||
+    parts[0] !== 'Bearer' ||
+    !parts[1]
+  ) {
+    res.status(401).json({
       success: false,
       error: 'Invalid authorization format'
     });
+    return;
   }
 
   const secret = process.env.JWT_SECRET;
 
-  if (!secret) {
-    console.error('JWT_SECRET is not configured');
+  if (!secret || secret.length < 32) {
+    console.error('JWT_SECRET is missing or too short');
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
-      error: 'Server authentication configuration error'
+      error: 'Authentication service is not configured'
     });
+    return;
   }
 
   try {
@@ -49,25 +62,31 @@ export function authenticate(
 
     if (
       typeof payload === 'string' ||
-      typeof payload.walletAddress !== 'string'
+      typeof payload.walletAddress !== 'string' ||
+      !payload.walletAddress
     ) {
-      return res.status(401).json({
+      res.status(401).json({
         success: false,
-        error: 'Invalid token payload'
+        error: 'Invalid authentication token'
       });
+      return;
     }
 
-    req.user = {
-      walletAddress: payload.walletAddress,
+    authReq.user = {
+      walletAddress: payload.walletAddress.toLowerCase(),
+      userId:
+        typeof payload.userId === 'string'
+          ? payload.userId
+          : undefined,
       iat: payload.iat,
       exp: payload.exp
     };
 
-    return next();
+    next();
   } catch {
-    return res.status(401).json({
+    res.status(401).json({
       success: false,
-      error: 'Invalid or expired token'
+      error: 'Invalid or expired authentication token'
     });
   }
 }
