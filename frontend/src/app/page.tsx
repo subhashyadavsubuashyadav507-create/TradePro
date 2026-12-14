@@ -1,29 +1,28 @@
 
-import Link from 'next/link';
+'use client';
 
-const marketData = [
-  {
-    name: 'NIFTY 50',
-    value: '24,850.35',
-    change: '+0.62%',
-    positive: true,
-  },
-  {
-    name: 'SENSEX',
-    value: '81,450.20',
-    change: '+0.48%',
-    positive: true,
-  },
-];
+import Link from 'next/link';
+import { useRealTimeData } from '@/hooks/useRealTimeData';
 
 const stocks = [
-  { name: 'Reliance Industries', symbol: 'RELIANCE', price: '₹1,349.00', change: '+1.25%', positive: true },
-  { name: 'Tata Consultancy', symbol: 'TCS', price: '₹3,450.00', change: '+0.85%', positive: true },
-  { name: 'Infosys', symbol: 'INFY', price: '₹1,850.00', change: '-0.45%', positive: false },
-  { name: 'HDFC Bank', symbol: 'HDFCBANK', price: '₹1,680.20', change: '+0.56%', positive: true },
+  { name: 'Reliance Industries', symbol: 'RELIANCE' },
+  { name: 'Tata Consultancy', symbol: 'TCS' },
+  { name: 'Infosys', symbol: 'INFY' },
+  { name: 'HDFC Bank', symbol: 'HDFCBANK' },
 ];
 
+const marketSymbols = ['NIFTY 50', 'SENSEX'];
+
+function formatPrice(price: number) {
+  return price.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 export default function HomePage() {
+  const { prices, isConnected } = useRealTimeData();
+
   return (
     <main className="space-y-6 text-white">
       <section>
@@ -33,6 +32,13 @@ export default function HomePage() {
         </h1>
         <p className="mt-2 text-sm text-slate-400">
           Your Indian stock market dashboard
+        </p>
+
+        <p className="mt-3 text-xs text-slate-400">
+          Market Connection:
+          <span className={isConnected ? 'ml-2 text-emerald-400' : 'ml-2 text-amber-400'}>
+            {isConnected ? 'Connected' : 'Demo / Disconnected'}
+          </span>
         </p>
       </section>
 
@@ -45,20 +51,26 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {marketData.map((market) => (
-            <div
-              key={market.name}
-              className="rounded-2xl border border-white/10 bg-[#10213F] p-5"
-            >
-              <p className="text-sm text-slate-400">{market.name}</p>
-              <p className="mt-2 text-2xl font-bold">{market.value}</p>
-              <p className={`mt-2 text-sm font-semibold ${
-                market.positive ? 'text-emerald-400' : 'text-red-400'
-              }`}>
-                {market.change}
-              </p>
-            </div>
-          ))}
+          {marketSymbols.map((symbol) => {
+            const market = prices[symbol];
+
+            return (
+              <div
+                key={symbol}
+                className="rounded-2xl border border-white/10 bg-[#10213F] p-5"
+              >
+                <p className="text-sm text-slate-400">{symbol}</p>
+
+                <p className="mt-2 text-2xl font-bold">
+                  {market ? formatPrice(market.price) : 'Unavailable'}
+                </p>
+
+                <p className="mt-2 text-xs text-slate-400">
+                  {market?.source === 'LIVE' ? 'Live Data' : 'Demo Data'}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -94,26 +106,33 @@ export default function HomePage() {
         </div>
 
         <div className="space-y-3 rounded-2xl border border-white/10 bg-[#10213F] p-4">
-          {stocks.map((stock) => (
-            <Link
-              key={stock.symbol}
-              href={`/stocks/${stock.symbol}`}
-              className="flex items-center justify-between gap-3 border-b border-white/10 pb-3 last:border-0 last:pb-0"
-            >
-              <div>
-                <p className="font-semibold">{stock.name}</p>
-                <p className="mt-1 text-xs text-slate-400">{stock.symbol}</p>
-              </div>
-              <div className="text-right">
-                <p className="font-semibold">{stock.price}</p>
-                <p className={`mt-1 text-sm ${
-                  stock.positive ? 'text-emerald-400' : 'text-red-400'
-                }`}>
-                  {stock.change}
-                </p>
-              </div>
-            </Link>
-          ))}
+          {stocks.map((stock) => {
+            const data = prices[stock.symbol];
+
+            return (
+              <Link
+                key={stock.symbol}
+                href={`/stocks/${stock.symbol}`}
+                className="flex items-center justify-between gap-3 border-b border-white/10 pb-3 last:border-0 last:pb-0"
+              >
+                <div>
+                  <p className="font-semibold">{stock.name}</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {stock.symbol}
+                  </p>
+                </div>
+
+                <div className="text-right">
+                  <p className="font-semibold">
+                    {data ? `₹${formatPrice(data.price)}` : 'Unavailable'}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {data?.source === 'LIVE' ? 'Live' : 'Demo'}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -124,6 +143,7 @@ export default function HomePage() {
         >
           Explore Markets
         </Link>
+
         <Link
           href="/portfolio"
           className="rounded-xl bg-emerald-600 p-4 text-center font-semibold transition hover:bg-emerald-500"
@@ -133,7 +153,8 @@ export default function HomePage() {
       </section>
 
       <p className="rounded-xl border border-blue-400/20 bg-blue-500/10 p-4 text-xs text-blue-200">
-        Demo version: All market prices and portfolio figures shown here are sample data, not live prices or real investments.
+        Demo version: Prices and portfolio figures are sample data unless
+        explicitly marked Live. No real orders or investments are made.
       </p>
     </main>
   );
