@@ -10,7 +10,11 @@ import tradeRoutes from './routes/trade.routes';
 import authRoutes from './routes/auth.routes';
 import faucetRoutes from './routes/faucet.routes';
 
-import { connectDatabase } from './services/database.service';
+import {
+  connectDatabase,
+  closeDatabase
+} from './services/database.service';
+
 import { WebSocketService } from './services/websocket.service';
 
 dotenv.config();
@@ -19,27 +23,26 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const PORT = Number(process.env.PORT) || 5000;
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
-  console.error('FATAL: JWT_SECRET must be configured with at least 32 characters.');
+  console.error('FATAL: JWT_SECRET must contain at least 32 characters.');
   process.exit(1);
 }
 
 const app = express();
 const server = http.createServer(app);
 
-// Allowed frontend origins
 const allowedOrigins = [
   'https://india-trade-pro-app.vercel.app',
-  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : [])
+  ...(process.env.FRONTEND_URL
+    ? [process.env.FRONTEND_URL]
+    : [])
 ];
 
 app.disable('x-powered-by');
 
-// Security middleware
 app.use(helmet());
 
 app.use(cors({
   origin(origin, callback) {
-    // Allow requests without Origin (health checks, server-to-server)
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
@@ -53,45 +56,30 @@ app.use(cors({
 
 app.use(express.json({ limit: '100kb' }));
 
-// Rate limits
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 20,
   standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: 'Too many authentication requests. Try again later.'
-  }
+  legacyHeaders: false
 });
 
 const tradeLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 60,
   standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: 'Too many trade requests. Try again later.'
-  }
+  legacyHeaders: false
 });
 
 const faucetLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
   standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: 'Faucet request limit reached. Try again later.'
-  }
+  legacyHeaders: false
 });
 
-// WebSocket service
 const wsService = new WebSocketService(server);
 app.set('wsService', wsService);
 
-// Health checks
 app.get('/', (_req, res) => {
   res.json({
     success: true,
@@ -106,12 +94,10 @@ app.get('/health', (_req, res) => {
   });
 });
 
-// API routes
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/trades', tradeLimiter, tradeRoutes);
 app.use('/api/faucet', faucetLimiter, faucetRoutes);
 
-// Handle unknown routes
 app.use((_req, res) => {
   res.status(404).json({
     success: false,
@@ -119,7 +105,6 @@ app.use((_req, res) => {
   });
 });
 
-// Central error handler
 app.use((
   error: Error,
   _req: express.Request,
@@ -134,7 +119,47 @@ app.use((
   });
 });
 
-// Start server
+let shuttingDown = false;
+
+const shutdown = async () => {
+  if (shuttingDown) return;
+
+  shuttingDown = true;
+  console.log('Shutting down India Trade Pro...');
+
+  const forceExit = setTimeout(() => {
+    console.error('Forced shutdown after timeout');
+    process.exit(1);
+  }, 10000);
+
+  forceExit.unref();
+
+  try {
+    wsService.cleanup();
+
+    if (server.listening) {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => {
+          if (error) reject(error);
+          else resolve();
+        });
+      });
+    }
+
+    await closeDatabase();
+
+    clearTimeout(forceExit);
+    console.log('Shutdown completed');
+    process.exit(0);
+  } catch (error) {
+    console.error('Shutdown error:', error);
+    process.exit(1);
+  }
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
 const startServer = async () => {
   try {
     await connectDatabase();
@@ -145,26 +170,9 @@ const startServer = async () => {
     });
   } catch (error) {
     console.error('Failed to start server:', error);
+    await closeDatabase().catch(() => {});
     process.exit(1);
   }
 };
-
-// Graceful shutdown
-const shutdown = () => {
-  console.log('Shutting down server...');
-
-  wsService.cleanup();
-
-  server.close(() => {
-    process.exit(0);
-  });
-
-  setTimeout(() => {
-    process.exit(1);
-  }, 10000).unref();
-};
-
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
 
 startServer();
