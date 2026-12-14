@@ -1,82 +1,100 @@
+
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const MONGODB_URI = process.env.MONGODB_URI || '';
+const MONGODB_URI = process.env.MONGODB_URI;
 
-if (!MONGODB_URI) {
-  console.error('MONGODB_URI not found in .env');
-  process.exit(1);
-}
-
-// mongo connection config
-const options = {
-  serverSelectionTimeoutMS: 5000, // Timeout after 5 seconds
-  socketTimeoutMS: 45000, // Close sockets after 45 seconds
-  family: 4, // Use IPv4, skip IPv6
-  maxPoolSize: 10, // Maintain up to 10 socket connections
-  minPoolSize: 2, // Maintain at least 2 socket connections
+const options: mongoose.ConnectOptions = {
+  serverSelectionTimeoutMS: 10000,
+  socketTimeoutMS: 45000,
+  connectTimeoutMS: 10000,
+  family: 4,
+  maxPoolSize: 10,
+  minPoolSize: 1,
   retryWrites: true,
-  retryReads: true,
-  connectTimeoutMS: 10000, // Give up initial connection after 10 seconds
+  retryReads: true
 };
 
-let isConnected = false;
+let connectionPromise: Promise<typeof mongoose> | null = null;
 
-export const connectDatabase = async () => {
-  if (isConnected) {
-    console.log('Using existing MongoDB connection');
-    return Promise.resolve();
+export const connectDatabase = async (): Promise<typeof mongoose> => {
+  if (!MONGODB_URI) {
+    throw new Error('MONGODB_URI is not configured');
   }
 
+  if (mongoose.connection.readyState === 1) {
+    console.log('MongoDB already connected');
+    return mongoose;
+  }
+
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
+  console.log('Connecting to MongoDB...');
+
+  connectionPromise = mongoose.connect(MONGODB_URI, options);
+
   try {
-    console.log('Connecting to MongoDB...');
-    
-    const db = await mongoose.connect(MONGODB_URI, options);
-    
-    isConnected = true;
-    console.log('MongoDB connected');
-    
-    // Handle connection events
-    mongoose.connection.on('error', (err) => {
-      console.error('MongoDB connection error:', err);
-      isConnected = false;
-    });
-    
-    mongoose.connection.on('disconnected', () => {
-      console.log('MongoDB disconnected');
-      isConnected = false;
-    });
-    
-    mongoose.connection.on('reconnected', () => {
-      console.log('MongoDB reconnected');
-      isConnected = true;
-    });
-    
+    const db = await connectionPromise;
+
+    console.log('MongoDB connected successfully');
+
     return db;
   } catch (error) {
     console.error('MongoDB connection failed:', error);
-    isConnected = false;
     throw error;
+  } finally {
+    connectionPromise = null;
   }
 };
 
-export const testConnection = async () => {
+// MongoDB connection events
+mongoose.connection.on('connected', () => {
+  console.log('MongoDB connection established');
+});
+
+mongoose.connection.on('error', (error) => {
+  console.error('MongoDB connection error:', error);
+});
+
+mongoose.connection.on('disconnected', () => {
+  console.warn('MongoDB disconnected');
+});
+
+// Verify database connection
+export const testConnection = async (): Promise<boolean> => {
   try {
     await connectDatabase();
-    await mongoose.connection.db.admin().ping();
+
+    const db = mongoose.connection.db;
+
+    if (!db) {
+      return false;
+    }
+
+    await db.admin().ping();
+
     console.log('MongoDB connection verified');
+
     return true;
   } catch (error) {
-    console.error('MongoDB connection test failed:', error);
+    console.error('MongoDB test failed:', error);
     return false;
   }
 };
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  await mongoose.connection.close();
-  console.log('MongoDB connection closed due to app termination');
-  process.exit(0);
-});
+// Close MongoDB connection
+export const closeDatabase = async (): Promise<void> => {
+  try {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close();
+      console.log('MongoDB connection closed');
+    }
+  } catch (error) {
+    console.error('Error closing MongoDB:', error);
+    throw error;
+  }
+};
