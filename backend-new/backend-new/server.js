@@ -1,3 +1,4 @@
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -5,8 +6,14 @@ require('dotenv').config();
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+app.use(cors({
+  origin: [
+    'https://india-trade-pro-app.vercel.app',
+    'https://tradepros.vercel.app'
+  ]
+}));
+
+app.use(express.json({ limit: '100kb' }));
 
 app.get('/', (req, res) => {
   res.json({
@@ -27,11 +34,14 @@ const PORT = process.env.PORT || 10000;
 async function startServer() {
   try {
     if (process.env.MONGODB_URI) {
-      await mongoose.connect(: MongoDB not connected');
+      await mongoose.connect(process.env.MONGODB_URI);
+      console.log('MongoDB connected successfully');
+    } else {
+      console.log('MongoDB URI missing. Running in demo mode.');
     }
 
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`India Trade Pro running on port ${PORT}`);
     });
   } catch (error) {
     console.error('Server error:', error.message);
