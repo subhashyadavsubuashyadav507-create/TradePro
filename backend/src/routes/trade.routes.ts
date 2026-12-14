@@ -1,265 +1,190 @@
+
 import { Router, Request, Response } from 'express';
-import { authenticate } from '../middleware/authenticate';
+import { Types } from 'mongoose';
+import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
 import { BlockchainService } from '../services/blockchain.service';
 import Trade from '../models/Trade.model';
 import User from '../models/User.model';
 
 const router = Router();
 
-// init blockchain service at startup so routes don't crash if env is missing
 let blockchainService: BlockchainService | null = null;
+
 try {
   blockchainService = new BlockchainService();
-} catch (err) {
-  console.error('BlockchainService unavailable — blockchain features disabled:', err);
+} catch (error) {
+  console.warn('Read-only blockchain service unavailable:', error);
 }
 
-const VALID_SYMBOLS = new Set(['BTC/USD', 'ETH/USD', 'SOL/USD']);
-const VALID_SIDES   = new Set(['BUY', 'SELL']);
+const VALID_SYMBOLS = new Set([
+  'BTC/USD',
+  'ETH/USD',
+  'SOL/USD'
+]);
 
-function validateTrade(symbol: any, price: any, quantity: any, side: any): string | null {
-  if (!symbol || !VALID_SYMBOLS.has(symbol))    return `symbol must be one of: ${[...VALID_SYMBOLS].join(', ')}`;
-  if (!side   || !VALID_SIDES.has(side))         return `side must be BUY or SELL`;
-  const p = Number(price), q = Number(quantity);
-  if (!isFinite(p) || p <= 0)                    return 'price must be a positive number';
-  if (!isFinite(q) || q <= 0)                    return 'quantity must be a positive number';
-  if (p > 10_000_000)                            return 'price out of range';
-  if (q > 1_000_000)                             return 'quantity out of range';
+const VALID_SIDES = new Set(['BUY', 'SELL']);
+
+function getUser(req: Request) {
+  return (req as AuthenticatedRequest).user;
+}
+
+function getOwnerId(req: Request): string | null {
+  const user = getUser(req);
+
+  if (!user) return null;
+
+  return user.userId || user.walletAddress.toLowerCase();
+}
+
+function parsePagination(req: Request) {
+  const limitValue = Number(req.query.limit);
+  const offsetValue = Number(req.query.offset);
+
+  return {
+    limit: Number.isInteger(limitValue) && limitValue > 0
+      ? Math.min(limitValue, 100)
+      : 50,
+    offset: Number.isInteger(offsetValue) && offsetValue >= 0
+      ? offsetValue
+      : 0
+  };
+}
+
+function validateTrade(body: any): string | null {
+  if (!body || typeof body !== 'object') {
+    return 'Invalid trade request';
+  }
+
+  if (!VALID_SYMBOLS.has(body.symbol)) {
+    return 'Unsupported trading symbol';
+  }
+
+  if (!VALID_SIDES.has(body.side)) {
+    return 'Side must be BUY or SELL';
+  }
+
+  if (
+    typeof body.price !== 'number' ||
+    !Number.isFinite(body.price) ||
+    body.price <= 0 ||
+    body.price > 10_000_000
+  ) {
+    return 'Invalid demo price';
+  }
+
+  if (
+    typeof body.quantity !== 'number' ||
+    !Number.isFinite(body.quantity) ||
+    body.quantity <= 0 ||
+    body.quantity > 1_000_000
+  ) {
+    return 'Invalid demo quantity';
+  }
+
   return null;
 }
 
-// Test route
+// Basic health check
 router.get('/test', (_req: Request, res: Response) => {
-  return res.json({ 
-    success: true, 
-    message: 'Trade routes are working!',
-    timestamp: new Date().toISOString()
+  return res.json({
+    success: true,
+    message: 'India Trade Pro demo trade routes are working',
+    mode: 'DEMO'
   });
 });
 
-// Verify a trade (requires authentication)
+// Create a demo trade. This does not execute a real order.
 router.post('/verify', authenticate, async (req: Request, res: Response) => {
   try {
-    const { symbol, price, quantity, side } = req.body;
-    
-    // trust the JWT, not whatever the client sends in the body
-    const { walletAddress, userId: tokenUserId } = (req as any).user || {};
-    
-    if (!walletAddress) {
-      return res.status(401).json({ success: false, error: 'User must be authenticated' });
-    }
-    
-    // prefer mongo _id if we have it, else fallback to wallet address
-    const userId = tokenUserId || walletAddress;
+    const user = getUser(req);
+    const userId = getOwnerId(req);
 
-    // validate all fields before we do anything expensive
-    const validationError = validateTrade(symbol, price, quantity, side);
+    if (!user || !userId) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required'
+      });
+    }
+
+    const validationError = validateTrade(req.body);
+
     if (validationError) {
-      return res.status(400).json({ success: false, error: validationError });
-    }
-
-    // bail if blockchain isn't set up
-    if (!blockchainService) {
-      return res.status(503).json({
+      return res.status(400).json({
         success: false,
-        error: 'Blockchain service is unavailable. Check RPC_URL, PRIVATE_KEY and CONTRACT_ADDRESS in .env'
+        error: validationError
       });
     }
 
-    const tradeData = {
-      symbol,
-      price: Number(price),
-      quantity: Number(quantity),
-      side,
+    const walletAddress = user.walletAddress.toLowerCase();
+
+    const trade = await Trade.create({
       userId,
-      walletAddress: walletAddress || null,
-      timestamp: Date.now()
-    };
-
-    const result = await blockchainService.verifyTrade(tradeData);
-
-    // ETH settlement:
-    // BUY  — user already sent ETH to treasury via MetaMask on the frontend
-    // SELL — we need to send ETH proceeds back to the user
-    if (walletAddress) {
-      if (side === 'BUY') {
-        const clientEthPrice = Number(req.body.ethPrice) || 3000;
-        const costInEth = (Number(quantity) * Number(price)) / clientEthPrice;
-        console.log(`BUY recorded: user paid ~${costInEth.toFixed(6)} ETH for ${quantity} ${symbol}`);
-      } else if (side === 'SELL') {
-        const clientEthPrice = Number(req.body.ethPrice) || 3000;
-        const proceedsInEth = (Number(quantity) * Number(price)) / clientEthPrice;
-        console.log(`SELL: sending ~${proceedsInEth.toFixed(6)} ETH to ${walletAddress}`);
-        try {
-          const fundTxHash = await blockchainService!.fundWallet(walletAddress, proceedsInEth.toFixed(18));
-          console.log('ETH proceeds sent:', fundTxHash);
-        } catch (fundErr) {
-          console.error('Failed to send ETH proceeds:', fundErr);
-        }
-      }
-    }
-
-    const newTrade = new Trade({
-      userId: tradeData.userId,
-      walletAddress: tradeData.walletAddress,
-      symbol: tradeData.symbol,
-      side: tradeData.side,
-      price: tradeData.price,
-      quantity: tradeData.quantity,
-      tradeHash: result.tradeHash,
-      transactionHash: result.transactionHash,
-      blockNumber: result.blockNumber,
-      verifiedAt: new Date()
+      walletAddress,
+      symbol: req.body.symbol,
+      side: req.body.side,
+      price: req.body.price,
+      quantity: req.body.quantity,
+      status: 'DEMO'
     });
 
-    await newTrade.save();
-    console.log('Trade saved to DB');
-
-    // Update user stats
-    if (walletAddress) {
-      await User.findOneAndUpdate(
-        { walletAddress },
-        {
-          $set: { lastLogin: new Date() },
-          $setOnInsert: { walletAddress, createdAt: new Date() },
-          $inc: { tradeCount: 1, totalVolume: Number(price) * Number(quantity) }
+    await User.findOneAndUpdate(
+      { walletAddress },
+      {
+        $set: { lastLogin: new Date() },
+        $setOnInsert: {
+          walletAddress,
+          createdAt: new Date()
         },
-        { upsert: true }
-      );
-    }
-
-    return res.json({
-      success: true,
-      message: 'Trade verified on blockchain and saved to database',
-      data: {
-        ...result,
-        dbId: newTrade._id,
-        trade: {
-          symbol: newTrade.symbol,
-          side: newTrade.side,
-          price: newTrade.price,
-          quantity: newTrade.quantity,
-          walletAddress: newTrade.walletAddress,
-          verifiedAt: newTrade.verifiedAt
+        $inc: {
+          tradeCount: 1,
+          totalVolume: req.body.price * req.body.quantity
         }
-      }
-    });
-  } catch (error: any) {
-    console.error('Trade verification failed:', error);
-    return res.status(500).json({
-      success: false,
-      error: error.message || 'Failed to verify trade'
-    });
-  }
-});
+      },
+      { upsert: true }
+    );
 
-// Get trade proof
-router.get('/proof/:tradeHash', async (req: Request, res: Response) => {
-  try {
-    const tradeHashParam = req.params.tradeHash;
-    const tradeHash = Array.isArray(tradeHashParam) ? tradeHashParam[0] : tradeHashParam;
-    
-    if (!tradeHash) {
-      return res.status(400).json({
-        success: false,
-        error: 'Trade hash is required'
-      });
-    }
-    
-    // Get from blockchain
-    const proof = await blockchainService.getTradeProof(tradeHash);
-    
-    // Also get from database if exists
-    const dbTrade = await Trade.findOne({ tradeHash });
-    
-    return res.json({
+    return res.status(201).json({
       success: true,
+      mode: 'DEMO',
+      message: 'Demo trade record created. No real order or payment was made.',
       data: {
-        blockchain: proof,
-        database: dbTrade || null
+        trade
       }
     });
-  } catch (error: any) {
-    console.error('Failed to get trade proof:', error);
+  } catch (error) {
+    console.error('Demo trade creation failed:', error);
+
     return res.status(500).json({
       success: false,
-      error: error.message || 'Failed to get trade proof'
+      error: 'Could not create demo trade'
     });
   }
 });
 
-// Check if trade is verified
-router.get('/verified/:tradeHash', async (req: Request, res: Response) => {
+// Get only the authenticated user's trade history.
+router.get('/history', authenticate, async (req: Request, res: Response) => {
   try {
-    const tradeHashParam = req.params.tradeHash;
-    const tradeHash = Array.isArray(tradeHashParam) ? tradeHashParam[0] : tradeHashParam;
+    const userId = getOwnerId(req);
 
-    if (!tradeHash) {
-      return res.status(400).json({
+    if (!userId) {
+      return res.status(401).json({
         success: false,
-        error: 'Trade hash is required'
+        error: 'Authentication required'
       });
     }
 
-    // Check on blockchain
-    const isVerified = await blockchainService.isTradeVerified(tradeHash);
-    
-    // Check in database
-    const dbTrade = await Trade.findOne({ tradeHash });
-    
-    return res.json({
-      success: true,
-      data: {
-        tradeHash,
-        isVerified,
-        inDatabase: !!dbTrade,
-        dbRecord: dbTrade || null
-      }
-    });
-  } catch (error: any) {
-    return res.status(500).json({
-      success: false,
-      error: error.message || 'Failed to check verification'
-    });
-  }
-});
+    const { limit, offset } = parsePagination(req);
 
-// Get trade history for a user
-router.get('/history/:userId', async (req: Request, res: Response) => {
-  try {
-    const { userId } = req.params;
-    
-    // Safely parse query parameters
-    const limitParam = req.query.limit;
-    const offsetParam = req.query.offset;
-    
-    // Convert to numbers safely
-    let limit = 50;
-    let offset = 0;
-    
-    if (typeof limitParam === 'string') {
-      const parsedLimit = parseInt(limitParam, 10);
-      if (!isNaN(parsedLimit) && parsedLimit > 0) {
-        limit = Math.min(parsedLimit, 100); // Cap at 100
-      }
-    }
-    
-    if (typeof offsetParam === 'string') {
-      const parsedOffset = parseInt(offsetParam, 10);
-      if (!isNaN(parsedOffset) && parsedOffset >= 0) {
-        offset = parsedOffset;
-      }
-    }
-    
     const trades = await Trade.find({ userId })
-      .sort({ verifiedAt: -1 })
+      .sort({ createdAt: -1 })
       .limit(limit)
       .skip(offset);
-    
+
     const total = await Trade.countDocuments({ userId });
-    
+
     return res.json({
       success: true,
+      mode: 'DEMO',
       data: {
         trades,
         pagination: {
@@ -270,51 +195,41 @@ router.get('/history/:userId', async (req: Request, res: Response) => {
         }
       }
     });
-  } catch (error: any) {
-    console.error('Failed to get trade history:', error);
+  } catch (error) {
+    console.error('Trade history failed:', error);
+
     return res.status(500).json({
       success: false,
-      error: error.message || 'Failed to get trade history'
+      error: 'Could not load trade history'
     });
   }
 });
 
-// Get trades by wallet address
-router.get('/wallet/:walletAddress', async (req: Request, res: Response) => {
+// Backward-compatible history URL, but only for the logged-in owner.
+router.get('/history/:userId', authenticate, async (req: Request, res: Response) => {
+  const ownerId = getOwnerId(req);
+  const requestedId = req.params.userId;
+
+  if (!ownerId || requestedId !== ownerId) {
+    return res.status(403).json({
+      success: false,
+      error: 'You can only access your own trade history'
+    });
+  }
+
+  const { limit, offset } = parsePagination(req);
+
   try {
-    const { walletAddress } = req.params;
-    
-    // Safely parse query parameters
-    const limitParam = req.query.limit;
-    const offsetParam = req.query.offset;
-    
-    // Convert to numbers safely
-    let limit = 50;
-    let offset = 0;
-    
-    if (typeof limitParam === 'string') {
-      const parsedLimit = parseInt(limitParam, 10);
-      if (!isNaN(parsedLimit) && parsedLimit > 0) {
-        limit = Math.min(parsedLimit, 100);
-      }
-    }
-    
-    if (typeof offsetParam === 'string') {
-      const parsedOffset = parseInt(offsetParam, 10);
-      if (!isNaN(parsedOffset) && parsedOffset >= 0) {
-        offset = parsedOffset;
-      }
-    }
-    
-    const trades = await Trade.find({ walletAddress })
-      .sort({ verifiedAt: -1 })
+    const trades = await Trade.find({ userId: ownerId })
+      .sort({ createdAt: -1 })
       .limit(limit)
       .skip(offset);
-    
-    const total = await Trade.countDocuments({ walletAddress });
-    
+
+    const total = await Trade.countDocuments({ userId: ownerId });
+
     return res.json({
       success: true,
+      mode: 'DEMO',
       data: {
         trades,
         pagination: {
@@ -325,88 +240,221 @@ router.get('/wallet/:walletAddress', async (req: Request, res: Response) => {
         }
       }
     });
-  } catch (error: any) {
-    console.error('Failed to get wallet trades:', error);
+  } catch (error) {
+    console.error('Trade history failed:', error);
+
     return res.status(500).json({
       success: false,
-      error: error.message || 'Failed to get wallet trades'
+      error: 'Could not load trade history'
     });
   }
 });
 
-// Get stats (combined blockchain + database)
-router.get('/stats', async (_req: Request, res: Response) => {
+// Get trades for the authenticated user's own wallet only.
+router.get('/wallet/:walletAddress', authenticate, async (req: Request, res: Response) => {
+  const user = getUser(req);
+
+  if (!user) {
+    return res.status(401).json({
+      success: false,
+      error: 'Authentication required'
+    });
+  }
+
+  const requestedWallet = req.params.walletAddress.toLowerCase();
+  const ownWallet = user.walletAddress.toLowerCase();
+
+  if (requestedWallet !== ownWallet) {
+    return res.status(403).json({
+      success: false,
+      error: 'You can only access your own wallet trades'
+    });
+  }
+
   try {
-    // Blockchain stats
-    let blockchainStats = null;
-    try {
-      blockchainStats = await blockchainService.getStats();
-    } catch (error) {
-      console.warn('Could not fetch blockchain stats:', error);
-      blockchainStats = { error: 'Blockchain stats unavailable' };
-    }
-    
-    // Database stats
-    const totalTradesDB = await Trade.countDocuments();
-    const totalUsersDB = await User.countDocuments();
-    const recentTrades = await Trade.find().sort({ verifiedAt: -1 }).limit(5);
-    
-    // Get volume stats
+    const { limit, offset } = parsePagination(req);
+
+    const trades = await Trade.find({ walletAddress: ownWallet })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .skip(offset);
+
+    const total = await Trade.countDocuments({
+      walletAddress: ownWallet
+    });
+
+    return res.json({
+      success: true,
+      mode: 'DEMO',
+      data: {
+        trades,
+        pagination: {
+          total,
+          limit,
+          offset,
+          hasMore: offset + limit < total
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Wallet trades failed:', error);
+
+    return res.status(500).json({
+      success: false,
+      error: 'Could not load wallet trades'
+    });
+  }
+});
+
+// Read-only blockchain proof lookup.
+router.get('/proof/:tradeHash', async (req: Request, res: Response) => {
+  if (!blockchainService) {
+    return res.status(503).json({
+      success: false,
+      error: 'Blockchain lookup is unavailable'
+    });
+  }
+
+  try {
+    const proof = await blockchainService.getTradeProof(
+      req.params.tradeHash
+    );
+
+    return res.json({
+      success: true,
+      data: { blockchain: proof }
+    });
+  } catch (error) {
+    console.error('Trade proof lookup failed:', error);
+
+    return res.status(400).json({
+      success: false,
+      error: 'Could not retrieve blockchain proof'
+    });
+  }
+});
+
+router.get('/verified/:tradeHash', async (req: Request, res: Response) => {
+  if (!blockchainService) {
+    return res.status(503).json({
+      success: false,
+      error: 'Blockchain lookup is unavailable'
+    });
+  }
+
+  try {
+    const isVerified = await blockchainService.isTradeVerified(
+      req.params.tradeHash
+    );
+
+    return res.json({
+      success: true,
+      data: {
+        tradeHash: req.params.tradeHash,
+        isVerified
+      }
+    });
+  } catch (error) {
+    console.error('Verification lookup failed:', error);
+
+    return res.status(500).json({
+      success: false,
+      error: 'Could not check blockchain verification'
+    });
+  }
+});
+
+// Authenticated database statistics.
+router.get('/stats', authenticate, async (req: Request, res: Response) => {
+  if (!getUser(req)) {
+    return res.status(401).json({
+      success: false,
+      error: 'Authentication required'
+    });
+  }
+
+  try {
+    const totalTrades = await Trade.countDocuments();
+    const totalUsers = await User.countDocuments();
+
     const volumeStats = await Trade.aggregate([
       {
         $group: {
           _id: null,
-          totalVolume: { $sum: { $multiply: ['$price', '$quantity'] } },
+          totalVolume: {
+            $sum: { $multiply: ['$price', '$quantity'] }
+          },
           avgPrice: { $avg: '$price' },
           totalQuantity: { $sum: '$quantity' }
         }
       }
     ]);
-    
+
     return res.json({
       success: true,
+      mode: 'DEMO',
       data: {
-        blockchain: blockchainStats,
-        database: {
-          totalTrades: totalTradesDB,
-          totalUsers: totalUsersDB,
-          recentTrades,
-          volume: volumeStats[0] || { totalVolume: 0, avgPrice: 0, totalQuantity: 0 }
+        totalTrades,
+        totalUsers,
+        volume: volumeStats[0] || {
+          totalVolume: 0,
+          avgPrice: 0,
+          totalQuantity: 0
         }
       }
     });
-  } catch (error: any) {
-    console.error('Failed to get stats:', error);
+  } catch (error) {
+    console.error('Trade statistics failed:', error);
+
     return res.status(500).json({
       success: false,
-      error: error.message || 'Failed to get statistics'
+      error: 'Could not load statistics'
     });
   }
 });
 
-// Get single trade by ID
-router.get('/:tradeId', async (req: Request, res: Response) => {
+// Get one trade only if it belongs to the authenticated user.
+router.get('/:tradeId', authenticate, async (req: Request, res: Response) => {
+  const userId = getOwnerId(req);
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      error: 'Authentication required'
+    });
+  }
+
+  if (!Types.ObjectId.isValid(req.params.tradeId)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid trade ID'
+    });
+  }
+
   try {
-    const { tradeId } = req.params;
-    
-    const trade = await Trade.findById(tradeId);
-    
+    const trade = await Trade.findOne({
+      _id: req.params.tradeId,
+      userId
+    });
+
     if (!trade) {
       return res.status(404).json({
         success: false,
         error: 'Trade not found'
       });
     }
-    
+
     return res.json({
       success: true,
+      mode: 'DEMO',
       data: trade
     });
-  } catch (error: any) {
-    console.error('Failed to get trade:', error);
+  } catch (error) {
+    console.error('Trade lookup failed:', error);
+
     return res.status(500).json({
       success: false,
-      error: error.message || 'Failed to get trade'
+      error: 'Could not load trade'
     });
   }
 });
