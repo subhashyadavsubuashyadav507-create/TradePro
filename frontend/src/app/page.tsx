@@ -6,7 +6,7 @@ import { useRealTimeData } from '@/hooks/useRealTimeData';
 
 const stocks = [
   { name: 'Reliance Industries', symbol: 'RELIANCE' },
-  { name: 'Tata Consultancy', symbol: 'TCS' },
+  { name: 'Tata Consultancy Services', symbol: 'TCS' },
   { name: 'Infosys', symbol: 'INFY' },
   { name: 'HDFC Bank', symbol: 'HDFCBANK' },
 ];
@@ -21,30 +21,32 @@ function formatPrice(price: number) {
 }
 
 export default function HomePage() {
-  const { prices, isConnected } = useRealTimeData();
+  const { prices } = useRealTimeData();
 
   return (
     <main className="space-y-6 text-white">
-      <section>
+
+      <section className="rounded-2xl border border-white/10 bg-[#10213F] p-5">
         <p className="text-sm text-slate-400">Welcome to</p>
+
         <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">
           India <span className="text-emerald-400">Trade Pro</span>
         </h1>
+
         <p className="mt-2 text-sm text-slate-400">
           Your Indian stock market dashboard
         </p>
 
-        <p className="mt-3 text-xs text-slate-400">
-          Market Connection:
-          <span className={isConnected ? 'ml-2 text-emerald-400' : 'ml-2 text-amber-400'}>
-            {isConnected ? 'Connected' : 'Demo / Disconnected'}
-          </span>
-        </p>
+        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+          <span className="h-2 w-2 rounded-full bg-amber-400" />
+          Demo Market Data
+        </div>
       </section>
 
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold">Market Overview</h2>
+
           <Link href="/markets" className="text-sm text-emerald-400">
             View Markets →
           </Link>
@@ -65,8 +67,10 @@ export default function HomePage() {
                   {market ? formatPrice(market.price) : 'Unavailable'}
                 </p>
 
-                <p className="mt-2 text-xs text-slate-400">
-                  {market?.source === 'LIVE' ? 'Live Data' : 'Demo Data'}
+                <p className="mt-2 text-xs text-amber-300">
+                  {market?.source === 'LIVE'
+                    ? 'Live source not independently verified'
+                    : 'Sample / Demo Price'}
                 </p>
               </div>
             );
@@ -77,29 +81,43 @@ export default function HomePage() {
       <section className="rounded-2xl border border-white/10 bg-[#10213F] p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-bold">My Portfolio</h2>
+
           <Link href="/portfolio" className="text-sm text-emerald-400">
             Details →
           </Link>
         </div>
 
-        <p className="mt-4 text-sm text-slate-400">Demo Portfolio Value</p>
-        <p className="mt-1 text-3xl font-extrabold">₹25,000.00</p>
+        <p className="mt-4 text-sm text-slate-400">
+          Demo Portfolio Value
+        </p>
+
+        <p className="mt-1 text-3xl font-extrabold">
+          ₹25,000.00
+        </p>
 
         <div className="mt-4 grid grid-cols-2 gap-4">
           <div>
             <p className="text-xs text-slate-400">Invested Amount</p>
             <p className="mt-1 font-semibold">₹23,500.00</p>
           </div>
+
           <div>
             <p className="text-xs text-slate-400">Demo Returns</p>
-            <p className="mt-1 font-semibold text-emerald-400">+₹1,500.00</p>
+            <p className="mt-1 font-semibold text-emerald-400">
+              +₹1,500.00
+            </p>
           </div>
         </div>
+
+        <p className="mt-3 text-xs text-amber-300">
+          Sample figures only. Not real investment value.
+        </p>
       </section>
 
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold">Popular Stocks</h2>
+
           <Link href="/watchlist" className="text-sm text-emerald-400">
             Watchlist →
           </Link>
@@ -126,8 +144,9 @@ export default function HomePage() {
                   <p className="font-semibold">
                     {data ? `₹${formatPrice(data.price)}` : 'Unavailable'}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {data?.source === 'LIVE' ? 'Live' : 'Demo'}
+
+                  <p className="mt-1 text-xs text-amber-300">
+                    {data?.source === 'LIVE' ? 'Source unverified' : 'Demo'}
                   </p>
                 </div>
               </Link>
@@ -153,9 +172,10 @@ export default function HomePage() {
       </section>
 
       <p className="rounded-xl border border-blue-400/20 bg-blue-500/10 p-4 text-xs text-blue-200">
-        Demo version: Prices and portfolio figures are sample data unless
-        explicitly marked Live. No real orders or investments are made.
+        Demo version: All prices and portfolio figures are for practice.
+        No real orders, investments or money transfers are made.
       </p>
+
     </main>
   );
 }
