@@ -1,6 +1,17 @@
 
 import mongoose, { Schema, Document } from 'mongoose';
 
+export const VALID_STOCK_SYMBOLS = [
+  'RELIANCE',
+  'TCS',
+  'INFY',
+  'HDFCBANK',
+  'ICICIBANK',
+  'SBIN',
+  'ITC',
+  'BHARTIARTL',
+];
+
 export interface ITrade extends Document {
   userId: string;
   walletAddress?: string;
@@ -22,61 +33,67 @@ const TradeSchema: Schema = new Schema(
       type: String,
       required: true,
       index: true,
-      trim: true
+      trim: true,
     },
     walletAddress: {
       type: String,
       lowercase: true,
       trim: true,
-      index: true
+      index: true,
     },
     symbol: {
       type: String,
       required: true,
-      enum: ['BTC/USD', 'ETH/USD', 'SOL/USD']
+      enum: VALID_STOCK_SYMBOLS,
+      uppercase: true,
+      trim: true,
     },
     side: {
       type: String,
       enum: ['BUY', 'SELL'],
-      required: true
+      required: true,
     },
     price: {
       type: Number,
       required: true,
-      min: 0
+      min: 0.01,
     },
     quantity: {
       type: Number,
       required: true,
-      min: 0
+      min: 1,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Quantity must be a whole number.',
+      },
     },
     tradeHash: {
       type: String,
       unique: true,
       sparse: true,
-      index: true
+      index: true,
     },
     transactionHash: {
-      type: String
+      type: String,
     },
     blockNumber: {
       type: Number,
-      min: 0
+      min: 0,
     },
     status: {
       type: String,
       enum: ['DEMO', 'PENDING', 'VERIFIED', 'FAILED'],
       default: 'DEMO',
       required: true,
-      index: true
+      index: true,
     },
     verifiedAt: {
-      type: Date
-    }
+      type: Date,
+    },
   },
   {
     timestamps: true,
-    versionKey: false
+    versionKey: false,
   }
 );
 
