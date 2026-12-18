@@ -1,0 +1,89 @@
+
+export default function AdminDashboard() {
+  const stats = [
+    {
+      title: "Total Users",
+      value: "1,250",
+      color: "text-blue-600",
+    },
+    {
+      title: "Total Earnings",
+      value: "₹25,000",
+      color: "text-green-600",
+    },
+    {
+      title: "Broker Commission",
+      value: "₹12,500",
+      color: "text-purple-600",
+    },
+    {
+      title: "Monthly Income",
+      value: "₹5,000",
+      color: "text-orange-600",
+    },
+  ];
+
+  return (
+    <main className="min-h-screen bg-slate-100 p-5">
+      <header className="mb-8 rounded-xl bg-slate-900 p-6 text-white">
+        <h1 className="text-2xl font-bold">
+          India Trade Pro
+        </h1>
+        <p className="mt-2 text-slate-300">
+          Founder Admin Dashboard
+        </p>
+        <span className="mt-3 inline-block rounded bg-blue-600 px-3 py-1 text-sm">
+          DEMO MODE
+        </span>
+      </header>
+
+      <h2 className="mb-4 text-xl font-bold text-slate-800">
+        Dashboard Overview
+      </h2>
+
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {stats.map((item) => (
+          <div
+            key={item.title}
+            className="rounded-xl bg-white p-5 shadow"
+          >
+            <p className="text-sm text-slate-500">
+              {item.title}
+            </p>
+            <h3 className={`mt-3 text-2xl font-bold ${item.color}`}>
+              {item.value}
+            </h3>
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-6 rounded-xl bg-white p-5 shadow">
+        <h2 className="mb-4 text-lg font-bold">
+          Commission Payments
+        </h2>
+        <p className="text-slate-600">
+          Pending Commission: ₹2,500
+        </p>
+        <p className="mt-2 text-slate-600">
+          Paid Commission: ₹10,000
+        </p>
+        <p className="mt-3 text-xs text-slate-400">
+          Demo figures only. No real withdrawal or payment is enabled.
+        </p>
+      </section>
+
+      <section className="mt-6 rounded-xl bg-white p-5 shadow">
+        <h2 className="mb-3 text-lg font-bold">
+          Admin Features
+        </h2>
+        <ul className="space-y-3 text-slate-700">
+          <li>User Management</li>
+          <li>Trading Activity</li>
+          <li>Broker Commission Records</li>
+          <li>Monthly Revenue Reports</li>
+          <li>Bank Payout Records</li>
+        </ul>
+      </section>
+    </main>
+  );
+}
