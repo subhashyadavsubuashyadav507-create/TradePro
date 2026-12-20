@@ -3,15 +3,21 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 const ML_API_URL = (
   process.env.NEXT_PUBLIC_ML_API_URL || ''
-).replace(/\/+$/, '');
+).trim().replace(/\/+$/, '');
 
 function getSymbol(symbol: string): string {
   return encodeURIComponent(symbol.trim().toUpperCase());
 }
 
+function canFetch(symbol: string): boolean {
+  return Boolean(symbol?.trim() && ML_API_URL);
+}
+
 async function mlFetch<T>(path: string): Promise<T> {
   if (!ML_API_URL) {
-    throw new Error('ML Backend URL is not configured.');
+    throw new Error(
+      'ML Backend URL is not configured. Demo Mode is active.'
+    );
   }
 
   const controller = new AbortController();
@@ -52,9 +58,6 @@ function checkResponse<T>(response: any): T {
 
   return response.data as T;
 }
-
-const canFetch = (symbol: string) =>
-  Boolean(symbol?.trim() && ML_API_URL);
 
 export const mlKeys = {
   prediction: (symbol: string) => ['ml', 'predict', symbol] as const,
@@ -115,7 +118,7 @@ export function usePrediction(symbol: string) {
       return checkResponse<PredictionResult>(response);
     },
     enabled: canFetch(symbol),
-    staleTime: 60 * 1000,
+    staleTime: 60000,
     retry: 1,
   });
 }
@@ -131,7 +134,7 @@ export function useHistory(symbol: string, period = '1y') {
       return checkResponse<HistoryPoint[]>(response) || [];
     },
     enabled: canFetch(symbol),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 300000,
     retry: 1,
   });
 }
@@ -147,7 +150,7 @@ export function useProfile(symbol: string) {
       return checkResponse<any>(response);
     },
     enabled: canFetch(symbol),
-    staleTime: 30 * 60 * 1000,
+    staleTime: 1800000,
     retry: 1,
   });
 }
@@ -163,7 +166,7 @@ export function usePredictMulti(symbol: string) {
       return checkResponse<any>(response);
     },
     enabled: canFetch(symbol),
-    staleTime: 60 * 1000,
+    staleTime: 60000,
     retry: 1,
   });
 }
@@ -191,7 +194,7 @@ export function useNews(symbol: string) {
       };
     },
     enabled: canFetch(symbol),
-    staleTime: 3 * 60 * 1000,
+    staleTime: 180000,
     retry: 1,
   });
 }
@@ -207,7 +210,7 @@ export function useSentiment(symbol: string) {
       return checkResponse<any>(response);
     },
     enabled: canFetch(symbol),
-    staleTime: 3 * 60 * 1000,
+    staleTime: 180000,
     retry: 1,
   });
 }
@@ -223,7 +226,7 @@ export function useAnalysis(symbol: string) {
       return checkResponse<any>(response);
     },
     enabled: canFetch(symbol),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 300000,
     retry: 1,
   });
 }
@@ -241,7 +244,7 @@ export function useCurrentPrice(symbol: string) {
         : response;
     },
     enabled: canFetch(symbol),
-    staleTime: 30 * 1000,
+    staleTime: 30000,
     retry: 1,
   });
 }
@@ -261,7 +264,7 @@ export function usePrefetchSymbol() {
 
         return checkResponse<PredictionResult>(response);
       },
-      staleTime: 60 * 1000,
+      staleTime: 60000,
     });
 
     queryClient.prefetchQuery({
@@ -273,7 +276,7 @@ export function usePrefetchSymbol() {
 
         return checkResponse<HistoryPoint[]>(response);
       },
-      staleTime: 5 * 60 * 1000,
+      staleTime: 300000,
     });
   };
 }
