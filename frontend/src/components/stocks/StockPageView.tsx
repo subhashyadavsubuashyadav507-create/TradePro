@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Star } from 'lucide-react';
 
@@ -46,6 +46,21 @@ export default function StockPageView({
   const info = getAsset(symbol);
   const displaySym = getDisplaySymbol(symbol);
 
+  // Load Follow status from saved Watchlist
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('india-trade-pro-watchlist') || '[]'
+      );
+
+      setFollowed(
+        Array.isArray(saved) && saved.includes(symbol)
+      );
+    } catch {
+      setFollowed(false);
+    }
+  }, [symbol]);
+
   const {
     data: prediction = null,
     isLoading: predLoading,
@@ -84,6 +99,32 @@ export default function StockPageView({
     newHistory: HistoryPoint[]
   ) => {
     setHistoryOverride(newHistory);
+  };
+
+  // Add or remove stock from Watchlist
+  const handleFollow = () => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('india-trade-pro-watchlist') || '[]'
+      );
+
+      const current = Array.isArray(saved)
+        ? saved.filter((item) => typeof item === 'string')
+        : [];
+
+      const updated = current.includes(symbol)
+        ? current.filter((item) => item !== symbol)
+        : [...current, symbol];
+
+      localStorage.setItem(
+        'india-trade-pro-watchlist',
+        JSON.stringify(updated)
+      );
+
+      setFollowed(updated.includes(symbol));
+    } catch {
+      console.error('Unable to update watchlist');
+    }
   };
 
   return (
@@ -131,9 +172,10 @@ export default function StockPageView({
               </div>
             </div>
 
+            {/* Follow / Unfollow Button */}
             <button
               type="button"
-              onClick={() => setFollowed((value) => !value)}
+              onClick={handleFollow}
               aria-pressed={followed}
               className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
                 followed
