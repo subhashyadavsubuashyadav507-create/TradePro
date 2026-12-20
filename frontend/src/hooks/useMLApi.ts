@@ -12,7 +12,7 @@ function getSymbol(symbol: string): string {
 async function mlFetch<T>(path: string): Promise<T> {
   if (!ML_API_URL) {
     throw new Error(
-      'ML Backend URL is not configured. Set NEXT_PUBLIC_ML_API_URL in Vercel.'
+      'ML Backend URL is not configured. Please configure NEXT_PUBLIC_ML_API_URL in Vercel.'
     );
   }
 
@@ -22,7 +22,9 @@ async function mlFetch<T>(path: string): Promise<T> {
   try {
     const response = await fetch(`${ML_API_URL}${path}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+      },
       signal: controller.signal,
       cache: 'no-store',
     });
@@ -36,6 +38,7 @@ async function mlFetch<T>(path: string): Promise<T> {
     if (error instanceof Error && error.name === 'AbortError') {
       throw new Error('ML Backend request timed out.');
     }
+
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -44,8 +47,11 @@ async function mlFetch<T>(path: string): Promise<T> {
 
 function checkResponse<T>(response: any): T {
   if (response?.status !== 'success') {
-    throw new Error(response?.message || 'ML API request failed.');
+    throw new Error(
+      response?.message || 'ML API request failed.'
+    );
   }
+
   return response.data as T;
 }
 
@@ -54,11 +60,13 @@ export const mlKeys = {
   history: (symbol: string, period: string) =>
     ['ml', 'history', symbol, period] as const,
   profile: (symbol: string) => ['ml', 'profile', symbol] as const,
-  predictMulti: (symbol: string) => ['ml', 'predict-multi', symbol] as const,
+  predictMulti: (symbol: string) =>
+    ['ml', 'predict-multi', symbol] as const,
   news: (symbol: string) => ['ml', 'news', symbol] as const,
   sentiment: (symbol: string) => ['ml', 'sentiment', symbol] as const,
   analyze: (symbol: string) => ['ml', 'analyze', symbol] as const,
-  currentPrice: (symbol: string) => ['ml', 'price', symbol] as const,
+  currentPrice: (symbol: string) =>
+    ['ml', 'price', symbol] as const,
 };
 
 export interface HistoryPoint {
@@ -88,7 +96,10 @@ export interface PredictionResult {
     ma_7: number;
     ma_30: number;
   };
-  top_factors?: { feature: string; importance: number }[];
+  top_factors?: {
+    feature: string;
+    importance: number;
+  }[];
   [key: string]: any;
 }
 
@@ -99,6 +110,7 @@ export function usePrediction(symbol: string) {
       const response = await mlFetch<any>(
         `/agent/predict/${getSymbol(symbol)}`
       );
+
       return checkResponse<PredictionResult>(response);
     },
     enabled: Boolean(symbol),
@@ -114,6 +126,7 @@ export function useHistory(symbol: string, period = '1y') {
       const response = await mlFetch<any>(
         `/agent/history?symbol=${getSymbol(symbol)}&period=${encodeURIComponent(period)}`
       );
+
       return checkResponse<HistoryPoint[]>(response) || [];
     },
     enabled: Boolean(symbol),
@@ -129,6 +142,7 @@ export function useProfile(symbol: string) {
       const response = await mlFetch<any>(
         `/agent/profile/${getSymbol(symbol)}`
       );
+
       return checkResponse<any>(response);
     },
     enabled: Boolean(symbol),
@@ -144,6 +158,7 @@ export function usePredictMulti(symbol: string) {
       const response = await mlFetch<any>(
         `/agent/predict-multi/${getSymbol(symbol)}`
       );
+
       return checkResponse<any>(response);
     },
     enabled: Boolean(symbol),
@@ -161,7 +176,9 @@ export function useNews(symbol: string) {
       );
 
       if (response?.status !== 'success') {
-        throw new Error(response?.message || 'News request failed.');
+        throw new Error(
+          response?.message || 'News request failed.'
+        );
       }
 
       return {
@@ -185,6 +202,7 @@ export function useSentiment(symbol: string) {
       const response = await mlFetch<any>(
         `/agent/sentiment/${getSymbol(symbol)}`
       );
+
       return checkResponse<any>(response);
     },
     enabled: Boolean(symbol),
@@ -200,6 +218,7 @@ export function useAnalysis(symbol: string) {
       const response = await mlFetch<any>(
         `/agent/analyze/${getSymbol(symbol)}`
       );
+
       return checkResponse<any>(response);
     },
     enabled: Boolean(symbol),
@@ -238,6 +257,7 @@ export function usePrefetchSymbol() {
         const response = await mlFetch<any>(
           `/agent/predict/${getSymbol(symbol)}`
         );
+
         return checkResponse<PredictionResult>(response);
       },
       staleTime: 60 * 1000,
@@ -249,6 +269,7 @@ export function usePrefetchSymbol() {
         const response = await mlFetch<any>(
           `/agent/history?symbol=${getSymbol(symbol)}&period=1y`
         );
+
         return checkResponse<HistoryPoint[]>(response);
       },
       staleTime: 5 * 60 * 1000,
