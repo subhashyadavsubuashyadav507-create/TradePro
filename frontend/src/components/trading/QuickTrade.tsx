@@ -1,510 +1,354 @@
 
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Star } from 'lucide-react';
 
-type TradeSide = 'BUY' | 'SELL';
+import MarketTicker from './MarketTicker';
+import StockSearch from './StockSearch';
+import StockInfoSidebar from './StockInfoSidebar';
+import CandlestickStockChart from './CandlestickStockChart';
+import TopStocksSidebar from './TopStocksSidebar';
+import CompanyProfile from './CompanyProfile';
+import AIPredictions from './AIPredictions';
+import NewsAndSentiment from './NewsAndSentiment';
+import TechnicalIndicators from './TechnicalIndicators';
+import AIMarketIntelligence from './AIMarketIntelligence';
+import AIDisclaimer from './AIDisclaimer';
+import AssetLogo from './AssetLogo';
 
-type Trade = {
-  id: number;
-  symbol: string;
-  side: TradeSide;
-  quantity: number;
-  price: number;
-  total: number;
-  time: string;
+import QuickTrade from '@/components/trading/QuickTrade';
+
+import { getAsset, getDisplaySymbol } from '@/config/assetData';
+
+import {
+  usePrediction,
+  useHistory,
+  type HistoryPoint,
+} from '@/hooks/useMLApi';
+
+interface StockPageViewProps {
+  initialSymbol: string;
+}
+
+const DEMO_PRICES: Record<string, number> = {
+  RELIANCE: 1349,
+  TCS: 3450,
+  INFY: 1850,
+  HDFCBANK: 1680.20,
+  ICICIBANK: 1248.40,
+  SBIN: 850,
+  ITC: 430,
+  BHARTIARTL: 1850,
 };
 
-const STORAGE_KEY = 'india-trade-pro-demo-trades';
-const STARTING_BALANCE = 25000;
+function createDemoHistory(symbol: string): HistoryPoint[] {
+  const basePrice = DEMO_PRICES[symbol] || 1000;
 
-const STOCKS = [
-  { symbol: 'RELIANCE', name: 'Reliance Industries', price: 1349 },
-  { symbol: 'TCS', name: 'Tata Consultancy', price: 3450 },
-  { symbol: 'INFY', name: 'Infosys', price: 1850 },
-  { symbol: 'HDFCBANK', name: 'HDFC Bank', price: 1680.20 },
-  { symbol: 'ICICIBANK', name: 'ICICI Bank', price: 1248.40 },
-  { symbol: 'SBIN', name: 'State Bank of India', price: 820 },
-  { symbol: 'ITC', name: 'ITC Limited', price: 410 },
-  { symbol: 'BHARTIARTL', name: 'Bharti Airtel', price: 1850 },
-];
+  return Array.from({ length: 60 }, (_, index) => {
+    const change = Math.sin(index * 0.45) * basePrice * 0.012;
+    const trend = index * basePrice * 0.0003;
+    const close = basePrice - basePrice * 0.025 + change + trend;
+    const open = close * (1 + Math.sin(index) * 0.004);
 
-const VALID_STOCKS = STOCKS.map((stock) => stock.symbol);
-
-function formatINR(value: number) {
-  return value.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    return {
+      date: new Date(
+        Date.now() - (59 - index) * 86400000
+      ).toISOString(),
+      open: Number(open.toFixed(2)),
+      high: Number(
+        (Math.max(open, close) * 1.008).toFixed(2)
+      ),
+      low: Number(
+        (Math.min(open, close) * 0.992).toFixed(2)
+      ),
+      close: Number(close.toFixed(2)),
+      volume: 100000 + index * 2500,
+    };
   });
 }
 
-function isValidTrade(value: unknown): value is Trade {
-  if (!value || typeof value !== 'object') return false;
+export default function StockPageView({
+  initialSymbol,
+}: StockPageViewProps) {
+  const router = useRouter();
 
-  const trade = value as Trade;
-
-  return (
-    Number.isSafeInteger(trade.id) &&
-    VALID_STOCKS.includes(trade.symbol) &&
-    (trade.side === 'BUY' || trade.side === 'SELL') &&
-    Number.isSafeInteger(trade.quantity) &&
-    trade.quantity > 0 &&
-    Number.isFinite(trade.price) &&
-    trade.price > 0 &&
-    Number.isFinite(trade.total) &&
-    trade.total > 0 &&
-    typeof trade.time === 'string'
+  const [symbol, setSymbol] = useState(
+    initialSymbol.toUpperCase()
   );
-}
 
-export default function QuickTrade() {
-  const [symbol, setSymbol] = useState('RELIANCE');
-  const [side, setSide] = useState<TradeSide>('BUY');
-  const [quantity, setQuantity] = useState('1');
-  const [price, setPrice] = useState('1349');
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [message, setMessage] = useState('');
-  const [loaded, setLoaded] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [historyOverride, setHistoryOverride] =
+    useState<HistoryPoint[] | null>(null);
+
+  const [followed, setFollowed] = useState(false);
+
+  const info = getAsset(symbol);
+  const displaySym = getDisplaySymbol(symbol);
+
+  const {
+    data: prediction = null,
+    isLoading: predLoading,
+    error: predError,
+  } = usePrediction(symbol);
+
+  const {
+    data: historyData = [],
+    isLoading: histLoading,
+    error: histError,
+  } = useHistory(symbol, '1y');
 
   useEffect(() => {
     try {
-      const savedTrades = localStorage.getItem(STORAGE_KEY);
+      const saved = JSON.parse(
+        localStorage.getItem('india-trade-pro-watchlist') || '[]'
+      );
 
-      if (savedTrades) {
-        const parsed: unknown = JSON.parse(savedTrades);
-
-        if (Array.isArray(parsed)) {
-          setTrades(parsed.filter(isValidTrade));
-        }
-      }
+      setFollowed(
+        Array.isArray(saved) && saved.includes(symbol)
+      );
     } catch {
-      setMessage('Demo Trade History लोड नहीं हो सकी।');
-    } finally {
-      setLoaded(true);
+      setFollowed(false);
     }
-  }, []);
+  }, [symbol]);
 
-  useEffect(() => {
-    if (!loaded) return;
+  const loading = predLoading || histLoading;
+  const backendError = Boolean(predError || histError);
 
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
-    } catch {
-      setMessage('Trade History डिवाइस पर सेव नहीं हो सकी।');
-    }
-  }, [trades, loaded]);
+  const demoHistory = createDemoHistory(symbol);
 
-  const portfolio = useMemo(() => {
-    const holdings: Record<string, number> = {};
-    let balance = STARTING_BALANCE;
+  const history =
+    historyOverride ??
+    (historyData.length > 0 ? historyData : demoHistory);
 
-    [...trades].reverse().forEach((trade) => {
-      if (trade.side === 'BUY') {
-        holdings[trade.symbol] =
-          (holdings[trade.symbol] || 0) + trade.quantity;
-        balance -= trade.total;
-      } else {
-        holdings[trade.symbol] =
-          Math.max(0, (holdings[trade.symbol] || 0) - trade.quantity);
-        balance += trade.total;
-      }
-    });
+  const isDemoMode =
+    backendError || historyData.length === 0;
 
-    return { holdings, balance };
-  }, [trades]);
+  const currentPrice =
+    prediction?.current_price ||
+    history[history.length - 1]?.close ||
+    DEMO_PRICES[symbol] ||
+    0;
 
-  const qty = Number(quantity);
-  const stockPrice = Number(price);
-  const total = qty * stockPrice;
-  const availableQuantity = portfolio.holdings[symbol] || 0;
+  const demoPrediction = {
+    current_price: currentPrice,
+    predicted_price: currentPrice * 1.02,
+    recommendation: 'HOLD',
+    confidence: 50,
+    top_factors: [],
+    technicals: null,
+  };
 
-  const selectedStock = STOCKS.find(
-    (stock) => stock.symbol === symbol
-  );
+  const activePrediction = prediction || demoPrediction;
 
-  function selectStock(nextSymbol: string) {
+  const handleSearch = (sym: string) => {
+    const nextSymbol = sym.trim().toUpperCase();
+
+    if (!nextSymbol || nextSymbol === symbol) return;
+
+    setHistoryOverride(null);
     setSymbol(nextSymbol);
 
-    const stock = STOCKS.find(
-      (item) => item.symbol === nextSymbol
+    router.replace(
+      `/stocks/${encodeURIComponent(nextSymbol)}`
     );
+  };
 
-    if (stock) setPrice(String(stock.price));
+  const handlePeriodChange = (
+    newHistory: HistoryPoint[]
+  ) => {
+    setHistoryOverride(newHistory);
+  };
 
-    setMessage('');
-    setConfirming(false);
-  }
-
-  function validateOrder() {
-    if (!Number.isSafeInteger(qty) || qty <= 0) {
-      setMessage('Quantity कम से कम 1 और पूरी संख्या होनी चाहिए।');
-      return false;
-    }
-
-    if (
-      !Number.isFinite(stockPrice) ||
-      stockPrice <= 0 ||
-      !Number.isSafeInteger(Math.round(stockPrice * 100))
-    ) {
-      setMessage('कृपया सही Price भरें।');
-      return false;
-    }
-
-    if (
-      !Number.isFinite(total) ||
-      total <= 0 ||
-      !Number.isSafeInteger(Math.round(total * 100))
-    ) {
-      setMessage('Order Value सही नहीं है।');
-      return false;
-    }
-
-    if (side === 'BUY' && total > portfolio.balance) {
-      setMessage('आपका Demo Balance पर्याप्त नहीं है।');
-      return false;
-    }
-
-    if (side === 'SELL' && qty > availableQuantity) {
-      setMessage(
-        `आपके पास केवल ${availableQuantity} ${symbol} शेयर हैं।`
+  const handleFollow = () => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('india-trade-pro-watchlist') || '[]'
       );
-      return false;
+
+      const current = Array.isArray(saved)
+        ? saved.filter((item) => typeof item === 'string')
+        : [];
+
+      const updated = current.includes(symbol)
+        ? current.filter((item) => item !== symbol)
+        : [...current, symbol];
+
+      localStorage.setItem(
+        'india-trade-pro-watchlist',
+        JSON.stringify(updated)
+      );
+
+      setFollowed(updated.includes(symbol));
+    } catch {
+      console.error('Unable to update watchlist');
     }
-
-    return true;
-  }
-
-  function reviewOrder() {
-    setMessage('');
-
-    if (!loaded) return;
-
-    if (!VALID_STOCKS.includes(symbol)) {
-      setMessage('कृपया सही Indian Stock चुनें।');
-      return;
-    }
-
-    if (!validateOrder()) return;
-
-    setConfirming(true);
-  }
-
-  function confirmOrder() {
-    if (!validateOrder()) {
-      setConfirming(false);
-      return;
-    }
-
-    const newTrade: Trade = {
-      id: Date.now(),
-      symbol,
-      side,
-      quantity: qty,
-      price: stockPrice,
-      total: Math.round(total * 100) / 100,
-      time: new Date().toLocaleString('en-IN'),
-    };
-
-    setTrades((previous) => [newTrade, ...previous]);
-    setMessage(`${side} Demo Order सफलतापूर्वक सेव हुआ!`);
-    setConfirming(false);
-  }
+  };
 
   return (
-    <div className="mx-auto w-full max-w-xl space-y-5 rounded-2xl bg-white p-5 shadow">
+    <div className="min-h-screen bg-transparent -mx-4 sm:-mx-6 lg:-mx-8 -mt-10">
+      <MarketTicker currentSymbol={symbol} />
 
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
-          India Trade Pro
-        </h2>
-        <p className="text-sm text-slate-500">
-          Quick Trade · Demo Mode
-        </p>
-      </div>
+      <div className="flex">
+        <aside className="hidden xl:block w-52 shrink-0 border-r border-gray-700/30 p-3 space-y-4 overflow-y-auto max-h-[calc(100vh-80px)] sticky top-20">
+          <TopStocksSidebar currentSymbol={symbol} />
+        </aside>
 
-      {/* Demo Balance */}
-      <div className="rounded-xl bg-slate-900 p-4 text-white">
-        <p className="text-sm text-slate-300">
-          Available Demo Balance
-        </p>
-        <p className="mt-1 text-2xl font-bold">
-          ₹{formatINR(portfolio.balance)}
-        </p>
-        <p className="mt-2 text-xs text-slate-400">
-          Starting Balance: ₹25,000
-        </p>
-      </div>
-
-      {/* Stock Selection */}
-      <div>
-        <label className="mb-2 block text-sm font-medium text-slate-700">
-          Indian Stock
-        </label>
-
-        <select
-          value={symbol}
-          onChange={(e) => selectStock(e.target.value)}
-          className="w-full rounded-lg border p-3 text-slate-900"
-        >
-          {STOCKS.map((stock) => (
-            <option key={stock.symbol} value={stock.symbol}>
-              {stock.name} ({stock.symbol})
-            </option>
-          ))}
-        </select>
-
-        <p className="mt-2 text-xs text-slate-500">
-          Available Shares: {availableQuantity}
-        </p>
-      </div>
-
-      {/* BUY / SELL */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            setSide('BUY');
-            setMessage('');
-            setConfirming(false);
-          }}
-          className={`rounded-lg p-3 font-bold text-white ${
-            side === 'BUY' ? 'bg-green-600' : 'bg-slate-400'
-          }`}
-        >
-          BUY
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setSide('SELL');
-            setMessage('');
-            setConfirming(false);
-          }}
-          className={`rounded-lg p-3 font-bold text-white ${
-            side === 'SELL' ? 'bg-red-600' : 'bg-slate-400'
-          }`}
-        >
-          SELL
-        </button>
-      </div>
-
-      {/* Quantity and Price */}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="mb-2 block text-sm font-medium text-slate-700">
-            Quantity
-          </label>
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={quantity}
-            onChange={(e) => {
-              setQuantity(e.target.value);
-              setConfirming(false);
-              setMessage('');
-            }}
-            className="w-full rounded-lg border p-3 text-slate-900"
+        <main className="flex-1 min-w-0 p-4 space-y-4">
+          <StockSearch
+            currentSymbol={symbol}
+            onSearch={handleSearch}
           />
-        </div>
 
-        <div>
-          <label className="mb-2 block text-sm font-medium text-slate-700">
-            Demo Price (₹)
-          </label>
-          <input
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={price}
-            onChange={(e) => {
-              setPrice(e.target.value);
-              setConfirming(false);
-              setMessage('');
-            }}
-            className="w-full rounded-lg border p-3 text-slate-900"
-          />
-        </div>
-      </div>
+          <AIDisclaimer />
 
-      {selectedStock && (
-        <p className="text-xs text-slate-500">
-          Sample reference price for {selectedStock.symbol}.
-          You can edit the Demo Price above.
-        </p>
-      )}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <AssetLogo symbol={symbol} size={40} />
 
-      {/* Order Value */}
-      <div className="rounded-xl bg-slate-50 p-4">
-        <p className="text-sm text-slate-500">
-          Total Demo Order Value
-        </p>
-        <p className="text-2xl font-bold text-slate-900">
-          ₹{Number.isFinite(total) && total > 0
-            ? formatINR(total)
-            : '0.00'}
-        </p>
-      </div>
-
-      {/* Order Review */}
-      {!confirming ? (
-        <button
-          type="button"
-          onClick={reviewOrder}
-          disabled={!loaded}
-          className={`w-full rounded-lg p-3 font-bold text-white disabled:opacity-50 ${
-            side === 'BUY' ? 'bg-green-600' : 'bg-red-600'
-          }`}
-        >
-          {loaded ? `Review Demo ${side} Order` : 'Loading...'}
-        </button>
-      ) : (
-        <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
-          <h3 className="font-bold text-slate-900">
-            Confirm Demo Order
-          </h3>
-
-          <div className="space-y-1 text-sm text-slate-700">
-            <p>Stock: {symbol}</p>
-            <p>Order: {side}</p>
-            <p>Quantity: {qty}</p>
-            <p>Price: ₹{formatINR(stockPrice)}</p>
-            <p className="font-bold">
-              Total: ₹{formatINR(total)}
-            </p>
-          </div>
-
-          <p className="text-xs text-slate-500">
-            यह केवल Demo Order है। कोई वास्तविक लेन-देन नहीं होगा।
-          </p>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="rounded-lg bg-slate-300 p-3 font-bold text-slate-800"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              onClick={confirmOrder}
-              className={`rounded-lg p-3 font-bold text-white ${
-                side === 'BUY' ? 'bg-green-600' : 'bg-red-600'
-              }`}
-            >
-              Confirm {side}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-slate-100 p-3 text-center text-sm text-slate-700"
-        >
-          {message}
-        </p>
-      )}
-
-      {/* Portfolio Holdings */}
-      <div>
-        <h3 className="mb-3 font-bold text-slate-900">
-          My Demo Holdings
-        </h3>
-
-        {Object.entries(portfolio.holdings).filter(
-          ([, amount]) => amount > 0
-        ).length === 0 ? (
-          <p className="text-sm text-slate-500">
-            अभी कोई शेयर नहीं है।
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {Object.entries(portfolio.holdings)
-              .filter(([, amount]) => amount > 0)
-              .map(([stock, amount]) => (
-                <div
-                  key={stock}
-                  className="flex justify-between rounded-lg border p-3"
-                >
-                  <span className="font-semibold text-slate-900">
-                    {stock}
+              <div>
+                <h1 className="text-xl font-bold text-white">
+                  {info.name}{' '}
+                  <span className="text-gray-400 font-normal">
+                    ({displaySym})
                   </span>
-                  <span className="text-slate-700">
-                    {amount} Shares
-                  </span>
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
+                </h1>
 
-      {/* Trade History */}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900">
-            Trade History
-          </h3>
-          <span className="text-xs text-slate-500">
-            {trades.length} Demo Trades
-          </span>
-        </div>
-
-        {trades.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            अभी कोई Demo Trade नहीं है।
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {trades.map((trade) => (
-              <div
-                key={trade.id}
-                className="rounded-lg border p-3"
-              >
-                <div className="flex justify-between gap-2">
-                  <strong className="text-slate-900">
-                    {trade.symbol}
-                  </strong>
-
-                  <span
-                    className={
-                      trade.side === 'BUY'
-                        ? 'font-bold text-green-600'
-                        : 'font-bold text-red-600'
-                    }
-                  >
-                    {trade.side}
-                  </span>
-                </div>
-
-                <p className="text-sm text-slate-600">
-                  Quantity: {trade.quantity} · Price: ₹
-                  {formatINR(trade.price)}
-                </p>
-
-                <p className="font-semibold text-slate-900">
-                  Total: ₹{formatINR(trade.total)}
-                </p>
-
-                <p className="text-xs text-slate-400">
-                  {trade.time}
+                <p className="text-xs text-gray-500">
+                  {info.sector}
+                  {info.industry ? ` · ${info.industry}` : ''}
                 </p>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            </div>
 
-      <p className="text-xs text-slate-400">
-        Demo only. Prices are sample values, not live quotes.
-        Balance and Trade History are stored locally on this device.
-        No real orders, payments or exchange transactions are made.
-      </p>
+            <button
+              type="button"
+              onClick={handleFollow}
+              aria-pressed={followed}
+              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
+                followed
+                  ? 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400'
+                  : 'bg-gray-800 border-gray-700 text-gray-400 hover:border-gray-500'
+              }`}
+            >
+              <Star
+                className={`w-4 h-4 ${
+                  followed ? 'fill-yellow-400' : ''
+                }`}
+              />
+              {followed ? 'Followed' : 'Follow'}
+            </button>
+          </div>
+
+          {isDemoMode && (
+            <div
+              role="status"
+              className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3"
+            >
+              <p className="text-blue-300 text-sm font-medium">
+                Demo Mode – Sample market data
+              </p>
+              <p className="text-gray-400 text-xs mt-1">
+                यह केवल परीक्षण के लिए नमूना डेटा है। यह Live Market Price नहीं है।
+              </p>
+            </div>
+          )}
+
+          <div className="flex gap-4">
+            <div className="flex-1 min-w-0">
+              <CandlestickStockChart
+                symbol={symbol}
+                history={history}
+                prediction={activePrediction}
+                onPeriodChange={handlePeriodChange}
+              />
+            </div>
+
+            <div className="hidden lg:block w-72 shrink-0">
+              <StockInfoSidebar
+                symbol={symbol}
+                prediction={activePrediction}
+                history={history}
+                loading={loading}
+              />
+            </div>
+          </div>
+
+          <div className="lg:hidden">
+            <StockInfoSidebar
+              symbol={symbol}
+              prediction={activePrediction}
+              history={history}
+              loading={loading}
+            />
+          </div>
+
+          {/* Demo Buy and Sell */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-bold text-white">
+                Trade {symbol}
+              </h2>
+              <p className="text-xs text-gray-400">
+                Demo Trading · कोई असली पैसा नहीं लगेगा।
+              </p>
+            </div>
+
+            <QuickTrade />
+          </section>
+
+          {activePrediction?.top_factors &&
+            activePrediction.top_factors.length > 0 && (
+              <div className="bg-gray-800/30 border border-gray-700/50 rounded-xl p-4">
+                <h3 className="text-sm font-semibold text-white mb-3">
+                  Top Contributing Factors
+                </h3>
+
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  {activePrediction.top_factors.map(
+                    (factor: any, index: number) => (
+                      <div
+                        key={`${factor.feature}-${index}`}
+                        className="bg-gray-700/30 rounded-lg p-3 text-center"
+                      >
+                        <p className="text-xs text-gray-400 truncate">
+                          {factor.feature.replace(/_/g, ' ')}
+                        </p>
+                        <p className="text-sm font-semibold text-white mt-1">
+                          {factor.importance}
+                        </p>
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <CompanyProfile symbol={symbol} />
+            <AIPredictions symbol={symbol} />
+            <NewsAndSentiment symbol={symbol} />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <TechnicalIndicators
+              symbol={symbol}
+              technicals={activePrediction?.technicals || null}
+              recommendation={activePrediction?.recommendation || 'HOLD'}
+            />
+
+            <AIMarketIntelligence symbol={symbol} />
+          </div>
+
+          <p className="text-xs text-gray-500 text-center">
+            {loading
+              ? 'Checking market data connection...'
+              : isDemoMode
+                ? 'Demo data is being displayed. Live data provider is not connected.'
+                : 'Market data status depends on the connected data provider.'}
+          </p>
+        </main>
+      </div>
     </div>
   );
 }
