@@ -29,6 +29,43 @@ interface StockPageViewProps {
   initialSymbol: string;
 }
 
+const DEMO_PRICES: Record<string, number> = {
+  RELIANCE: 1349,
+  TCS: 3450,
+  INFY: 1850,
+  HDFCBANK: 1680.20,
+  ICICIBANK: 1248.40,
+  SBIN: 850,
+  ITC: 430,
+  BHARTIARTL: 1850,
+};
+
+function createDemoHistory(symbol: string): HistoryPoint[] {
+  const basePrice = DEMO_PRICES[symbol] || 1000;
+
+  return Array.from({ length: 60 }, (_, index) => {
+    const change = Math.sin(index * 0.45) * basePrice * 0.012;
+    const trend = index * basePrice * 0.0003;
+    const close = basePrice - basePrice * 0.025 + change + trend;
+    const open = close * (1 + Math.sin(index) * 0.004);
+
+    return {
+      date: new Date(
+        Date.now() - (59 - index) * 86400000
+      ).toISOString(),
+      open: Number(open.toFixed(2)),
+      high: Number(
+        (Math.max(open, close) * 1.008).toFixed(2)
+      ),
+      low: Number(
+        (Math.min(open, close) * 0.992).toFixed(2)
+      ),
+      close: Number(close.toFixed(2)),
+      volume: 100000 + index * 2500,
+    };
+  });
+}
+
 export default function StockPageView({
   initialSymbol,
 }: StockPageViewProps) {
@@ -46,7 +83,18 @@ export default function StockPageView({
   const info = getAsset(symbol);
   const displaySym = getDisplaySymbol(symbol);
 
-  // Load Follow status from saved Watchlist
+  const {
+    data: prediction = null,
+    isLoading: predLoading,
+    error: predError,
+  } = usePrediction(symbol);
+
+  const {
+    data: historyData = [],
+    isLoading: histLoading,
+    error: histError,
+  } = useHistory(symbol, '1y');
+
   useEffect(() => {
     try {
       const saved = JSON.parse(
@@ -61,26 +109,35 @@ export default function StockPageView({
     }
   }, [symbol]);
 
-  const {
-    data: prediction = null,
-    isLoading: predLoading,
-    error: predError,
-  } = usePrediction(symbol);
-
-  const {
-    data: historyData = [],
-    isLoading: histLoading,
-    error: histError,
-  } = useHistory(symbol, '1y');
-
   const loading = predLoading || histLoading;
 
-  const history = historyOverride ?? historyData;
+  const backendError = Boolean(predError || histError);
 
-  const error =
-    predError || histError
-      ? 'Market data is currently unavailable. Please try again later.'
-      : null;
+  const demoHistory = createDemoHistory(symbol);
+
+  const history =
+    historyOverride ??
+    (historyData.length > 0 ? historyData : demoHistory);
+
+  const isDemoMode =
+    backendError || historyData.length === 0;
+
+  const currentPrice =
+    prediction?.current_price ||
+    history[history.length - 1]?.close ||
+    DEMO_PRICES[symbol] ||
+    0;
+
+  const demoPrediction = {
+    current_price: currentPrice,
+    predicted_price: currentPrice * 1.02,
+    recommendation: 'HOLD',
+    confidence: 50,
+    top_factors: [],
+    technicals: null,
+  };
+
+  const activePrediction = prediction || demoPrediction;
 
   const handleSearch = (sym: string) => {
     const nextSymbol = sym.trim().toUpperCase();
@@ -101,7 +158,6 @@ export default function StockPageView({
     setHistoryOverride(newHistory);
   };
 
-  // Add or remove stock from Watchlist
   const handleFollow = () => {
     try {
       const saved = JSON.parse(
@@ -132,25 +188,18 @@ export default function StockPageView({
       <MarketTicker currentSymbol={symbol} />
 
       <div className="flex">
-
-        {/* Top Stocks Sidebar */}
         <aside className="hidden xl:block w-52 shrink-0 border-r border-gray-700/30 p-3 space-y-4 overflow-y-auto max-h-[calc(100vh-80px)] sticky top-20">
           <TopStocksSidebar currentSymbol={symbol} />
         </aside>
 
-        {/* Main Content */}
         <main className="flex-1 min-w-0 p-4 space-y-4">
-
-          {/* Stock Search */}
           <StockSearch
             currentSymbol={symbol}
             onSearch={handleSearch}
           />
 
-          {/* AI Disclaimer */}
           <AIDisclaimer />
 
-          {/* Stock Header */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <AssetLogo symbol={symbol} size={40} />
@@ -165,14 +214,11 @@ export default function StockPageView({
 
                 <p className="text-xs text-gray-500">
                   {info.sector}
-                  {info.industry
-                    ? ` · ${info.industry}`
-                    : ''}
+                  {info.industry ? ` · ${info.industry}` : ''}
                 </p>
               </div>
             </div>
 
-            {/* Follow / Unfollow Button */}
             <button
               type="button"
               onClick={handleFollow}
@@ -192,115 +238,99 @@ export default function StockPageView({
             </button>
           </div>
 
-          {/* Error Message */}
-          {error && (
+          {isDemoMode && (
             <div
-              role="alert"
-              className="bg-red-500/10 border border-red-500/30 rounded-lg p-3"
+              role="status"
+              className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3"
             >
-              <p className="text-red-400 text-sm">
-                {error}
+              <p className="text-blue-300 text-sm font-medium">
+                Demo Mode – Sample market data
+              </p>
+              <p className="text-gray-400 text-xs mt-1">
+                यह केवल परीक्षण के लिए नमूना डेटा है। यह Live Market Price नहीं है।
               </p>
             </div>
           )}
 
-          {/* Chart and Stock Information */}
           <div className="flex gap-4">
-
             <div className="flex-1 min-w-0">
-              {loading && history.length === 0 ? (
-                <div className="bg-gray-800/30 border border-gray-700/50 rounded-xl h-[470px] flex items-center justify-center">
-                  <div className="text-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto" />
-
-                    <p className="text-gray-400 text-sm mt-3">
-                      Loading chart data...
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <CandlestickStockChart
-                  symbol={symbol}
-                  history={history}
-                  prediction={prediction}
-                  onPeriodChange={handlePeriodChange}
-                />
-              )}
+              <CandlestickStockChart
+                symbol={symbol}
+                history={history}
+                prediction={activePrediction}
+                onPeriodChange={handlePeriodChange}
+              />
             </div>
 
-            {/* Desktop Sidebar */}
             <div className="hidden lg:block w-72 shrink-0">
               <StockInfoSidebar
                 symbol={symbol}
-                prediction={prediction}
+                prediction={activePrediction}
                 history={history}
                 loading={loading}
               />
             </div>
           </div>
 
-          {/* Mobile Stock Information */}
           <div className="lg:hidden">
             <StockInfoSidebar
               symbol={symbol}
-              prediction={prediction}
+              prediction={activePrediction}
               history={history}
               loading={loading}
             />
           </div>
 
-          {/* AI Top Factors */}
-          {prediction?.top_factors &&
-            prediction.top_factors.length > 0 && (
+          {activePrediction?.top_factors &&
+            activePrediction.top_factors.length > 0 && (
               <div className="bg-gray-800/30 border border-gray-700/50 rounded-xl p-4">
                 <h3 className="text-sm font-semibold text-white mb-3">
                   Top Contributing Factors
                 </h3>
 
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  {prediction.top_factors.map((factor, index) => (
-                    <div
-                      key={`${factor.feature}-${index}`}
-                      className="bg-gray-700/30 rounded-lg p-3 text-center"
-                    >
-                      <p className="text-xs text-gray-400 truncate">
-                        {factor.feature.replace(/_/g, ' ')}
-                      </p>
-
-                      <p className="text-sm font-semibold text-white mt-1">
-                        {factor.importance}
-                      </p>
-                    </div>
-                  ))}
+                  {activePrediction.top_factors.map(
+                    (factor: any, index: number) => (
+                      <div
+                        key={`${factor.feature}-${index}`}
+                        className="bg-gray-700/30 rounded-lg p-3 text-center"
+                      >
+                        <p className="text-xs text-gray-400 truncate">
+                          {factor.feature.replace(/_/g, ' ')}
+                        </p>
+                        <p className="text-sm font-semibold text-white mt-1">
+                          {factor.importance}
+                        </p>
+                      </div>
+                    )
+                  )}
                 </div>
               </div>
             )}
 
-          {/* Company, AI and News */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <CompanyProfile symbol={symbol} />
             <AIPredictions symbol={symbol} />
             <NewsAndSentiment symbol={symbol} />
           </div>
 
-          {/* Technical and AI Analysis */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <TechnicalIndicators
               symbol={symbol}
-              technicals={prediction?.technicals || null}
-              recommendation={prediction?.recommendation || 'HOLD'}
+              technicals={activePrediction?.technicals || null}
+              recommendation={activePrediction?.recommendation || 'HOLD'}
             />
 
             <AIMarketIntelligence symbol={symbol} />
           </div>
 
-          {/* Data Status */}
           <p className="text-xs text-gray-500 text-center">
             {loading
-              ? 'Updating market data...'
-              : 'Market data status depends on the connected data provider.'}
+              ? 'Checking market data connection...'
+              : isDemoMode
+                ? 'Demo data is being displayed. Live data provider is not connected.'
+                : 'Market data status depends on the connected data provider.'}
           </p>
-
         </main>
       </div>
     </div>
