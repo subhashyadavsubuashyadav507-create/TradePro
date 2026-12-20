@@ -11,9 +11,7 @@ function getSymbol(symbol: string): string {
 
 async function mlFetch<T>(path: string): Promise<T> {
   if (!ML_API_URL) {
-    throw new Error(
-      'ML Backend URL is not configured. Please configure NEXT_PUBLIC_ML_API_URL in Vercel.'
-    );
+    throw new Error('ML Backend URL is not configured.');
   }
 
   const controller = new AbortController();
@@ -54,6 +52,9 @@ function checkResponse<T>(response: any): T {
 
   return response.data as T;
 }
+
+const canFetch = (symbol: string) =>
+  Boolean(symbol?.trim() && ML_API_URL);
 
 export const mlKeys = {
   prediction: (symbol: string) => ['ml', 'predict', symbol] as const,
@@ -113,7 +114,7 @@ export function usePrediction(symbol: string) {
 
       return checkResponse<PredictionResult>(response);
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 60 * 1000,
     retry: 1,
   });
@@ -129,7 +130,7 @@ export function useHistory(symbol: string, period = '1y') {
 
       return checkResponse<HistoryPoint[]>(response) || [];
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });
@@ -145,7 +146,7 @@ export function useProfile(symbol: string) {
 
       return checkResponse<any>(response);
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 30 * 60 * 1000,
     retry: 1,
   });
@@ -161,7 +162,7 @@ export function usePredictMulti(symbol: string) {
 
       return checkResponse<any>(response);
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 60 * 1000,
     retry: 1,
   });
@@ -189,7 +190,7 @@ export function useNews(symbol: string) {
           null,
       };
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 3 * 60 * 1000,
     retry: 1,
   });
@@ -205,7 +206,7 @@ export function useSentiment(symbol: string) {
 
       return checkResponse<any>(response);
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 3 * 60 * 1000,
     retry: 1,
   });
@@ -221,7 +222,7 @@ export function useAnalysis(symbol: string) {
 
       return checkResponse<any>(response);
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });
@@ -239,7 +240,7 @@ export function useCurrentPrice(symbol: string) {
         ? response.data
         : response;
     },
-    enabled: Boolean(symbol),
+    enabled: canFetch(symbol),
     staleTime: 30 * 1000,
     retry: 1,
   });
@@ -249,7 +250,7 @@ export function usePrefetchSymbol() {
   const queryClient = useQueryClient();
 
   return (symbol: string) => {
-    if (!symbol || !ML_API_URL) return;
+    if (!canFetch(symbol)) return;
 
     queryClient.prefetchQuery({
       queryKey: mlKeys.prediction(symbol),
