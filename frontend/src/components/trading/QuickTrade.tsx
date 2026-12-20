@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 type TradeSide = 'BUY' | 'SELL';
 
@@ -18,16 +18,18 @@ type Trade = {
 const STORAGE_KEY = 'india-trade-pro-demo-trades';
 const STARTING_BALANCE = 25000;
 
-const VALID_STOCKS = [
-  'RELIANCE',
-  'TCS',
-  'INFY',
-  'HDFCBANK',
-  'ICICIBANK',
-  'SBIN',
-  'ITC',
-  'BHARTIARTL',
+const STOCKS = [
+  { symbol: 'RELIANCE', name: 'Reliance Industries', price: 1349 },
+  { symbol: 'TCS', name: 'Tata Consultancy', price: 3450 },
+  { symbol: 'INFY', name: 'Infosys', price: 1850 },
+  { symbol: 'HDFCBANK', name: 'HDFC Bank', price: 1680.20 },
+  { symbol: 'ICICIBANK', name: 'ICICI Bank', price: 1248.40 },
+  { symbol: 'SBIN', name: 'State Bank of India', price: 820 },
+  { symbol: 'ITC', name: 'ITC Limited', price: 410 },
+  { symbol: 'BHARTIARTL', name: 'Bharti Airtel', price: 1850 },
 ];
+
+const VALID_STOCKS = STOCKS.map((stock) => stock.symbol);
 
 function formatINR(value: number) {
   return value.toLocaleString('en-IN', {
@@ -63,6 +65,7 @@ export default function QuickTrade() {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     try {
@@ -94,20 +97,16 @@ export default function QuickTrade() {
 
   const portfolio = useMemo(() => {
     const holdings: Record<string, number> = {};
-
     let balance = STARTING_BALANCE;
 
-    // Trades are stored newest first, so process oldest first.
     [...trades].reverse().forEach((trade) => {
       if (trade.side === 'BUY') {
         holdings[trade.symbol] =
           (holdings[trade.symbol] || 0) + trade.quantity;
-
         balance -= trade.total;
       } else {
         holdings[trade.symbol] =
           Math.max(0, (holdings[trade.symbol] || 0) - trade.quantity);
-
         balance += trade.total;
       }
     });
@@ -118,38 +117,82 @@ export default function QuickTrade() {
   const qty = Number(quantity);
   const stockPrice = Number(price);
   const total = qty * stockPrice;
-
   const availableQuantity = portfolio.holdings[symbol] || 0;
 
-  function saveTrade() {
-    setMessage('');
+  const selectedStock = STOCKS.find(
+    (stock) => stock.symbol === symbol
+  );
 
-    if (!VALID_STOCKS.includes(symbol)) {
-      setMessage('कृपया सही Indian Stock चुनें।');
-      return;
+  function selectStock(nextSymbol: string) {
+    setSymbol(nextSymbol);
+
+    const stock = STOCKS.find(
+      (item) => item.symbol === nextSymbol
+    );
+
+    if (stock) setPrice(String(stock.price));
+
+    setMessage('');
+    setConfirming(false);
+  }
+
+  function validateOrder() {
+    if (!Number.isSafeInteger(qty) || qty <= 0) {
+      setMessage('Quantity कम से कम 1 और पूरी संख्या होनी चाहिए।');
+      return false;
     }
 
     if (
-      !Number.isSafeInteger(qty) ||
-      qty <= 0 ||
       !Number.isFinite(stockPrice) ||
       stockPrice <= 0 ||
-      !Number.isFinite(total) ||
-      !Number.isSafeInteger(total * 100)
+      !Number.isSafeInteger(Math.round(stockPrice * 100))
     ) {
-      setMessage('सही Quantity और Price भरें।');
-      return;
+      setMessage('कृपया सही Price भरें।');
+      return false;
+    }
+
+    if (
+      !Number.isFinite(total) ||
+      total <= 0 ||
+      !Number.isSafeInteger(Math.round(total * 100))
+    ) {
+      setMessage('Order Value सही नहीं है।');
+      return false;
     }
 
     if (side === 'BUY' && total > portfolio.balance) {
       setMessage('आपका Demo Balance पर्याप्त नहीं है।');
-      return;
+      return false;
     }
 
     if (side === 'SELL' && qty > availableQuantity) {
       setMessage(
         `आपके पास केवल ${availableQuantity} ${symbol} शेयर हैं।`
       );
+      return false;
+    }
+
+    return true;
+  }
+
+  function reviewOrder() {
+    setMessage('');
+
+    if (!loaded) return;
+
+    if (!VALID_STOCKS.includes(symbol)) {
+      setMessage('कृपया सही Indian Stock चुनें।');
+      return;
+    }
+
+    if (!validateOrder()) return;
+
+    setConfirming(true);
+  }
+
+  function confirmOrder() {
+    if (!validateOrder()) {
+      setConfirming(false);
       return;
     }
 
@@ -159,15 +202,13 @@ export default function QuickTrade() {
       side,
       quantity: qty,
       price: stockPrice,
-      total,
+      total: Math.round(total * 100) / 100,
       time: new Date().toLocaleString('en-IN'),
     };
 
     setTrades((previous) => [newTrade, ...previous]);
-
-    setMessage(
-      `${side} Demo Order सफलतापूर्वक सेव हुआ!`
-    );
+    setMessage(`${side} Demo Order सफलतापूर्वक सेव हुआ!`);
+    setConfirming(false);
   }
 
   return (
@@ -198,20 +239,17 @@ export default function QuickTrade() {
       {/* Stock Selection */}
       <div>
         <label className="mb-2 block text-sm font-medium text-slate-700">
-          Indian Stock Symbol
+          Indian Stock
         </label>
 
         <select
           value={symbol}
-          onChange={(e) => {
-            setSymbol(e.target.value);
-            setMessage('');
-          }}
+          onChange={(e) => selectStock(e.target.value)}
           className="w-full rounded-lg border p-3 text-slate-900"
         >
-          {VALID_STOCKS.map((stock) => (
-            <option key={stock} value={stock}>
-              {stock}
+          {STOCKS.map((stock) => (
+            <option key={stock.symbol} value={stock.symbol}>
+              {stock.name} ({stock.symbol})
             </option>
           ))}
         </select>
@@ -228,6 +266,7 @@ export default function QuickTrade() {
           onClick={() => {
             setSide('BUY');
             setMessage('');
+            setConfirming(false);
           }}
           className={`rounded-lg p-3 font-bold text-white ${
             side === 'BUY' ? 'bg-green-600' : 'bg-slate-400'
@@ -241,6 +280,7 @@ export default function QuickTrade() {
           onClick={() => {
             setSide('SELL');
             setMessage('');
+            setConfirming(false);
           }}
           className={`rounded-lg p-3 font-bold text-white ${
             side === 'SELL' ? 'bg-red-600' : 'bg-slate-400'
@@ -261,25 +301,40 @@ export default function QuickTrade() {
             min="1"
             step="1"
             value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
+            onChange={(e) => {
+              setQuantity(e.target.value);
+              setConfirming(false);
+              setMessage('');
+            }}
             className="w-full rounded-lg border p-3 text-slate-900"
           />
         </div>
 
         <div>
           <label className="mb-2 block text-sm font-medium text-slate-700">
-            Price (₹)
+            Demo Price (₹)
           </label>
           <input
             type="number"
             min="0.01"
             step="0.01"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              setConfirming(false);
+              setMessage('');
+            }}
             className="w-full rounded-lg border p-3 text-slate-900"
           />
         </div>
       </div>
+
+      {selectedStock && (
+        <p className="text-xs text-slate-500">
+          Sample reference price for {selectedStock.symbol}.
+          You can edit the Demo Price above.
+        </p>
+      )}
 
       {/* Order Value */}
       <div className="rounded-xl bg-slate-50 p-4">
@@ -293,17 +348,59 @@ export default function QuickTrade() {
         </p>
       </div>
 
-      {/* Order Button */}
-      <button
-        type="button"
-        onClick={saveTrade}
-        disabled={!loaded}
-        className={`w-full rounded-lg p-3 font-bold text-white disabled:opacity-50 ${
-          side === 'BUY' ? 'bg-green-600' : 'bg-red-600'
-        }`}
-      >
-        {loaded ? `Confirm Demo ${side}` : 'Loading...'}
-      </button>
+      {/* Order Review */}
+      {!confirming ? (
+        <button
+          type="button"
+          onClick={reviewOrder}
+          disabled={!loaded}
+          className={`w-full rounded-lg p-3 font-bold text-white disabled:opacity-50 ${
+            side === 'BUY' ? 'bg-green-600' : 'bg-red-600'
+          }`}
+        >
+          {loaded ? `Review Demo ${side} Order` : 'Loading...'}
+        </button>
+      ) : (
+        <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <h3 className="font-bold text-slate-900">
+            Confirm Demo Order
+          </h3>
+
+          <div className="space-y-1 text-sm text-slate-700">
+            <p>Stock: {symbol}</p>
+            <p>Order: {side}</p>
+            <p>Quantity: {qty}</p>
+            <p>Price: ₹{formatINR(stockPrice)}</p>
+            <p className="font-bold">
+              Total: ₹{formatINR(total)}
+            </p>
+          </div>
+
+          <p className="text-xs text-slate-500">
+            यह केवल Demo Order है। कोई वास्तविक लेन-देन नहीं होगा।
+          </p>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="rounded-lg bg-slate-300 p-3 font-bold text-slate-800"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              onClick={confirmOrder}
+              className={`rounded-lg p-3 font-bold text-white ${
+                side === 'BUY' ? 'bg-green-600' : 'bg-red-600'
+              }`}
+            >
+              Confirm {side}
+            </button>
+          </div>
+        </div>
+      )}
 
       {message && (
         <p
@@ -404,9 +501,9 @@ export default function QuickTrade() {
       </div>
 
       <p className="text-xs text-slate-400">
-        Demo only. Balance and Trade History are stored locally
-        on this device. No real orders, payments or exchange
-        transactions. This is not a real brokerage account.
+        Demo only. Prices are sample values, not live quotes.
+        Balance and Trade History are stored locally on this device.
+        No real orders, payments or exchange transactions are made.
       </p>
     </div>
   );
