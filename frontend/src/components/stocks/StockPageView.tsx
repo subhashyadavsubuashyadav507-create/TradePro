@@ -18,7 +18,10 @@ import AIMarketIntelligence from './AIMarketIntelligence';
 import AIDisclaimer from './AIDisclaimer';
 import AssetLogo from './AssetLogo';
 
+import QuickTrade from '@/components/trading/QuickTrade';
+
 import { getAsset, getDisplaySymbol } from '@/config/assetData';
+
 import {
   usePrediction,
   useHistory,
@@ -110,7 +113,6 @@ export default function StockPageView({
   }, [symbol]);
 
   const loading = predLoading || histLoading;
-
   const backendError = Boolean(predError || histError);
 
   const demoHistory = createDemoHistory(symbol);
@@ -280,6 +282,20 @@ export default function StockPageView({
               loading={loading}
             />
           </div>
+
+          {/* BUY / SELL DEMO SECTION */}
+          <section className="rounded-2xl border border-gray-700 bg-gray-900 p-4 space-y-3">
+            <h2 className="text-lg font-bold text-white">
+              Buy / Sell {symbol}
+            </h2>
+
+            <p className="text-sm text-gray-400">
+              Demo Trading Only · Sample Price: ₹
+              {(DEMO_PRICES[symbol] || currentPrice).toLocaleString('en-IN')}
+            </p>
+
+            <QuickTrade />
+          </section>
 
           {activePrediction?.top_factors &&
             activePrediction.top_factors.length > 0 && (
