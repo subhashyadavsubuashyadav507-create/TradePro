@@ -1,105 +1,26 @@
 
 const adminSections = [
-  {
-    title: "Overview",
-    description: "Admin dashboard summary",
-    path: "/admin/overview",
-  },
-  {
-    title: "User Management",
-    description: "View and manage users",
-    path: "/admin/users",
-  },
-  {
-    title: "KYC Management",
-    description: "KYC verification section",
-    path: "/admin/kyc",
-  },
-  {
-    title: "Transactions",
-    description: "Deposits and withdrawals",
-    path: "/admin/transactions",
-  },
-  {
-    title: "Trading Orders",
-    description: "View demo trading orders",
-    path: "/admin/orders",
-  },
-  {
-    title: "Brokerage & Revenue",
-    description: "Broker revenue and payout records",
-    path: "/admin/revenue",
-  },
-  {
-    title: "Notifications",
-    description: "Admin notifications",
-    path: "/admin/notifications",
-  },
-  {
-    title: "Settings",
-    description: "Admin settings",
-    path: "/admin/settings",
-  },
-  {
-    title: "Reports & Analytics",
-    description: "Reports and performance",
-    path: "/admin/reports",
-  },
-  {
-    title: "Activity Logs",
-    description: "Admin activity history",
-    path: "/admin/activity-logs",
-  },
-  {
-    title: "Support Tickets",
-    description: "Customer support requests",
-    path: "/admin/support",
-  },
-  {
-    title: "Risk Management",
-    description: "Risk alerts and monitoring",
-    path: "/admin/risk-management",
-  },
-  {
-    title: "Referrals & Rewards",
-    description: "Referral program records",
-    path: "/admin/referrals",
-  },
-  {
-    title: "Announcements",
-    description: "App announcements",
-    path: "/admin/announcements",
-  },
-  {
-    title: "Subscriptions & Plans",
-    description: "Subscription plan overview",
-    path: "/admin/subscriptions",
-  },
-  {
-    title: "Broker Management",
-    description: "Broker integration settings",
-    path: "/admin/brokers",
-  },
-  {
-    title: "Compliance & Legal",
-    description: "Compliance and legal records",
-    path: "/admin/compliance",
-  },
-  {
-    title: "System Monitoring",
-    description: "API and system status",
-    path: "/admin/system-monitoring",
-  },
-  {
-    title: "Backup & Data",
-    description: "Backup management",
-    path: "/admin/backup",
-  },
-  {
-    title: "Feedback & Reviews",
-    description: "Customer ratings and suggestions",
-    path: "/admin/feedback",
-  },
+  { title: "Overview", description: "Admin dashboard summary", path: "/admin/overview" },
+  { title: "User Management", description: "View and manage users", path: "/admin/users" },
+  { title: "KYC Management", description: "KYC verification section", path: "/admin/kyc" },
+  { title: "Transactions", description: "Deposits and withdrawals", path: "/admin/transactions" },
+  { title: "Trading Orders", description: "View demo trading orders", path: "/admin/orders" },
+  { title: "Brokerage & Revenue", description: "Broker revenue and payout records", path: "/admin/revenue" },
+  { title: "Notifications", description: "Admin notifications", path: "/admin/notifications" },
+  { title: "Settings", description: "Admin settings", path: "/admin/settings" },
+  { title: "Reports & Analytics", description: "Reports and performance", path: "/admin/reports" },
+  { title: "Activity Logs", description: "Admin activity history", path: "/admin/activity-logs" },
+  { title: "Support Tickets", description: "Customer support requests", path: "/admin/support" },
+  { title: "Risk Management", description: "Risk alerts and monitoring", path: "/admin/risk-management" },
+  { title: "Referrals & Rewards", description: "Referral program records", path: "/admin/referrals" },
+  { title: "Announcements", description: "App announcements", path: "/admin/announcements" },
+  { title: "Subscriptions & Plans", description: "Subscription plan overview", path: "/admin/subscriptions" },
+  { title: "Broker Management", description: "Broker integration settings", path: "/admin/brokers" },
+  { title: "Compliance & Legal", description: "Compliance and legal records", path: "/admin/compliance" },
+  { title: "System Monitoring", description: "API and system status", path: "/admin/system-monitoring" },
+  { title: "Backup & Data", description: "Backup management", path: "/admin/backup" },
+  { title: "Feedback & Reviews", description: "Customer ratings and suggestions", path: "/admin/feedback" },
+  { title: "Security & Access Control", description: "Admin login, roles and permissions", path: "/admin/security" },
 ];
 
 export default function AdminMenuPage() {
