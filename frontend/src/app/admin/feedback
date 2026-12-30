@@ -1,0 +1,110 @@
+
+const feedbackStats = [
+  ["Total Feedback", "0"],
+  ["Average Rating", "—"],
+  ["Positive Reviews", "0"],
+  ["Pending Reviews", "0"],
+];
+
+const feedbackItems = [
+  {
+    id: "FB-1001",
+    customer: "Demo User 1",
+    rating: "5 / 5",
+    message: "Easy to understand app interface.",
+    status: "Sample Only",
+  },
+  {
+    id: "FB-1002",
+    customer: "Demo User 2",
+    rating: "4 / 5",
+    message: "Would like more market information.",
+    status: "Sample Only",
+  },
+  {
+    id: "FB-1003",
+    customer: "Demo User 3",
+    rating: "3 / 5",
+    message: "Please improve the portfolio screen.",
+    status: "Sample Only",
+  },
+];
+
+export default function AdminFeedbackPage() {
+  return (
+    <main className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <div className="mx-auto max-w-6xl">
+        <p className="text-sm font-semibold text-blue-600">
+          INDIA TRADE PRO / ADMIN
+        </p>
+
+        <h1 className="mt-2 text-3xl font-bold text-slate-900">
+          Feedback & Reviews
+        </h1>
+
+        <p className="mt-2 text-slate-600">
+          Review customer ratings, suggestions and feedback.
+        </p>
+
+        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <p className="font-semibold text-amber-800">Demo Preview</p>
+          <p className="mt-1 text-sm text-amber-700">
+            These are sample reviews only. Real customer feedback will appear
+            after secure backend integration.
+          </p>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {feedbackStats.map(([label, value]) => (
+            <div
+              key={label}
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <p className="text-sm text-slate-500">{label}</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">
+                {value}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 p-5">
+            <h2 className="text-lg font-bold text-slate-900">
+              Customer Feedback
+            </h2>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {feedbackItems.map((item) => (
+              <div key={item.id} className="p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-slate-800">
+                      {item.customer}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {item.id}
+                    </p>
+                  </div>
+
+                  <span className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700">
+                    {item.rating}
+                  </span>
+                </div>
+
+                <p className="mt-3 text-sm text-slate-600">
+                  {item.message}
+                </p>
+
+                <span className="mt-3 inline-block rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                  {item.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
