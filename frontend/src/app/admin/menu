@@ -1,0 +1,154 @@
+
+const adminSections = [
+  {
+    title: "Overview",
+    description: "Admin dashboard summary",
+    path: "/admin/overview",
+  },
+  {
+    title: "User Management",
+    description: "View and manage users",
+    path: "/admin/users",
+  },
+  {
+    title: "KYC Management",
+    description: "KYC verification section",
+    path: "/admin/kyc",
+  },
+  {
+    title: "Transactions",
+    description: "Deposits and withdrawals",
+    path: "/admin/transactions",
+  },
+  {
+    title: "Trading Orders",
+    description: "View demo trading orders",
+    path: "/admin/orders",
+  },
+  {
+    title: "Brokerage & Revenue",
+    description: "Broker revenue and payout records",
+    path: "/admin/revenue",
+  },
+  {
+    title: "Notifications",
+    description: "Admin notifications",
+    path: "/admin/notifications",
+  },
+  {
+    title: "Settings",
+    description: "Admin settings",
+    path: "/admin/settings",
+  },
+  {
+    title: "Reports & Analytics",
+    description: "Reports and performance",
+    path: "/admin/reports",
+  },
+  {
+    title: "Activity Logs",
+    description: "Admin activity history",
+    path: "/admin/activity-logs",
+  },
+  {
+    title: "Support Tickets",
+    description: "Customer support requests",
+    path: "/admin/support",
+  },
+  {
+    title: "Risk Management",
+    description: "Risk alerts and monitoring",
+    path: "/admin/risk-management",
+  },
+  {
+    title: "Referrals & Rewards",
+    description: "Referral program records",
+    path: "/admin/referrals",
+  },
+  {
+    title: "Announcements",
+    description: "App announcements",
+    path: "/admin/announcements",
+  },
+  {
+    title: "Subscriptions & Plans",
+    description: "Subscription plan overview",
+    path: "/admin/subscriptions",
+  },
+  {
+    title: "Broker Management",
+    description: "Broker integration settings",
+    path: "/admin/brokers",
+  },
+  {
+    title: "Compliance & Legal",
+    description: "Compliance and legal records",
+    path: "/admin/compliance",
+  },
+  {
+    title: "System Monitoring",
+    description: "API and system status",
+    path: "/admin/system-monitoring",
+  },
+  {
+    title: "Backup & Data",
+    description: "Backup management",
+    path: "/admin/backup",
+  },
+  {
+    title: "Feedback & Reviews",
+    description: "Customer ratings and suggestions",
+    path: "/admin/feedback",
+  },
+];
+
+export default function AdminMenuPage() {
+  return (
+    <main className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <div className="mx-auto max-w-6xl">
+        <p className="text-sm font-semibold text-blue-600">
+          INDIA TRADE PRO / ADMIN
+        </p>
+
+        <h1 className="mt-2 text-3xl font-bold text-slate-900">
+          Admin Control Center
+        </h1>
+
+        <p className="mt-2 text-slate-600">
+          सभी Admin sections एक ही जगह से खोलें।
+        </p>
+
+        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <p className="font-semibold text-amber-800">Demo Preview</p>
+          <p className="mt-1 text-sm text-amber-700">
+            ये sections अभी demo interface हैं। वास्तविक user data,
+            transactions और permissions के लिए secure backend integration
+            जरूरी है।
+          </p>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {adminSections.map((section) => (
+            <a
+              key={section.path}
+              href={section.path}
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400 hover:shadow-md"
+            >
+              <h2 className="font-bold text-slate-900">
+                {section.title}
+              </h2>
+
+              <p className="mt-2 text-sm text-slate-500">
+                {section.description}
+              </p>
+
+              <p className="mt-4 text-sm font-semibold text-blue-600">
+                Open Section →
+              </p>
+            </a>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
