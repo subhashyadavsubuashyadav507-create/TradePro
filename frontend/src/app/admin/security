@@ -1,0 +1,98 @@
+
+const securityItems = [
+  {
+    title: "Admin Login",
+    description: "Secure administrator sign-in.",
+    status: "Backend Required",
+  },
+  {
+    title: "Role-Based Access",
+    description: "Different permissions for Super Admin and Admin.",
+    status: "Not Connected",
+  },
+  {
+    title: "Super Admin Permission",
+    description: "Manage authorized administrator privileges.",
+    status: "Not Connected",
+  },
+  {
+    title: "Unauthorized Access Protection",
+    description: "Protect restricted admin pages.",
+    status: "Not Connected",
+  },
+  {
+    title: "Session Security",
+    description: "Secure session expiry and logout controls.",
+    status: "Not Connected",
+  },
+  {
+    title: "Login Activity",
+    description: "Track successful and failed login attempts.",
+    status: "Not Connected",
+  },
+];
+
+export default function AdminSecurityPage() {
+  return (
+    <main className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <div className="mx-auto max-w-5xl">
+        <p className="text-sm font-semibold text-blue-600">
+          INDIA TRADE PRO / ADMIN
+        </p>
+
+        <h1 className="mt-2 text-3xl font-bold text-slate-900">
+          Security & Access Control
+        </h1>
+
+        <p className="mt-2 text-slate-600">
+          Admin account security and permission management.
+        </p>
+
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4">
+          <h2 className="font-bold text-red-800">
+            Security Notice
+          </h2>
+          <p className="mt-1 text-sm text-red-700">
+            This page is only a demo interface. It does not authenticate
+            administrators or protect routes. Never use it as live security
+            until backend authentication and authorization are implemented.
+          </p>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {securityItems.map((item) => (
+            <section
+              key={item.title}
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <h2 className="font-bold text-slate-900">
+                {item.title}
+              </h2>
+
+              <p className="mt-2 text-sm text-slate-600">
+                {item.description}
+              </p>
+
+              <span className="mt-4 inline-block rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
+                {item.status}
+              </span>
+            </section>
+          ))}
+        </div>
+
+        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-bold text-slate-900">
+            Required Before Live Launch
+          </h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">
+            <li>Secure server-side admin authentication.</li>
+            <li>Role and permission checks on every protected API.</li>
+            <li>Secure session handling and logout.</li>
+            <li>Login attempt monitoring and audit logs.</li>
+            <li>Multi-factor authentication for privileged accounts.</li>
+          </ul>
+        </div>
+      </div>
+    </main>
+  );
+}
