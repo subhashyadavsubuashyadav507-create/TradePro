@@ -1,0 +1,111 @@
+
+const notifications = [
+  {
+    id: 1,
+    title: "New User Registration",
+    message: "A new demo user has registered.",
+    time: "Today",
+    type: "User",
+    status: "Unread",
+  },
+  {
+    id: 2,
+    title: "KYC Verification Request",
+    message: "A demo KYC request is waiting for review.",
+    time: "Today",
+    type: "KYC",
+    status: "Unread",
+  },
+  {
+    id: 3,
+    title: "Deposit Request",
+    message: "A demo deposit request has been received.",
+    time: "Yesterday",
+    type: "Deposit",
+    status: "Read",
+  },
+  {
+    id: 4,
+    title: "Withdrawal Request",
+    message: "A demo withdrawal request is waiting.",
+    time: "Yesterday",
+    type: "Withdrawal",
+    status: "Read",
+  },
+  {
+    id: 5,
+    title: "Trading Order Update",
+    message: "A demo buy/sell order has been recorded.",
+    time: "Yesterday",
+    type: "Trading",
+    status: "Unread",
+  },
+];
+
+export default function AdminNotificationsPage() {
+  return (
+    <main className="min-h-screen space-y-6 bg-[#F6F8FB] p-4 text-slate-900 sm:p-8">
+      <header className="rounded-2xl bg-[#172B4D] p-6 text-white">
+        <p className="text-sm text-blue-200">India Trade Pro</p>
+        <h1 className="mt-2 text-2xl font-bold">
+          Admin Notifications
+        </h1>
+        <p className="mt-2 text-sm text-slate-300">
+          Platform Alerts & Updates
+        </p>
+        <span className="mt-4 inline-block rounded-full bg-amber-400/20 px-3 py-1 text-xs text-amber-300">
+          DEMO DATA
+        </span>
+      </header>
+
+      <section className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-white p-5 shadow-sm">
+          <p className="text-sm text-slate-500">Total Notifications</p>
+          <p className="mt-2 text-3xl font-bold">5</p>
+        </div>
+        <div className="rounded-xl bg-white p-5 shadow-sm">
+          <p className="text-sm text-slate-500">Unread</p>
+          <p className="mt-2 text-3xl font-bold text-blue-600">3</p>
+        </div>
+      </section>
+
+      <section className="rounded-xl bg-white p-4 shadow-sm">
+        <h2 className="mb-4 text-lg font-bold">All Notifications</h2>
+
+        <div className="space-y-3">
+          {notifications.map((item) => (
+            <div
+              key={item.id}
+              className="rounded-xl border border-slate-200 p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold">{item.title}</h3>
+                <span className={`rounded-full px-3 py-1 text-xs ${
+                  item.status === "Unread"
+                    ? "bg-blue-100 text-blue-700"
+                    : "bg-slate-100 text-slate-600"
+                }`}>
+                  {item.status}
+                </span>
+              </div>
+
+              <p className="mt-2 text-sm text-slate-600">
+                {item.message}
+              </p>
+
+              <div className="mt-3 flex justify-between text-xs text-slate-400">
+                <span>{item.type}</span>
+                <span>{item.time}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <p className="rounded-xl bg-amber-50 p-4 text-xs text-amber-800">
+        Demo notifications only. Live alerts require backend event
+        integration and authorized user records.
+      </p>
+    </main>
+  );
+}
