@@ -1,6 +1,7 @@
 
 const adminSections = [
   { title: "Overview", description: "Admin dashboard summary", path: "/admin/overview" },
+  { title: "Founder Profile", description: "Founder and admin account", path: "/admin/profile" },
   { title: "User Management", description: "View and manage users", path: "/admin/users" },
   { title: "KYC Management", description: "KYC verification section", path: "/admin/kyc" },
   { title: "Transactions", description: "Deposits and withdrawals", path: "/admin/transactions" },
@@ -58,11 +59,9 @@ export default function AdminMenuPage() {
               <h2 className="font-bold text-slate-900">
                 {section.title}
               </h2>
-
               <p className="mt-2 text-sm text-slate-500">
                 {section.description}
               </p>
-
               <p className="mt-4 text-sm font-semibold text-blue-600">
                 Open Section →
               </p>
