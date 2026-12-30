@@ -1,0 +1,110 @@
+
+const orders = [
+  {
+    id: "ORD001",
+    user: "Demo User 1",
+    symbol: "RELIANCE",
+    type: "BUY",
+    quantity: 5,
+    price: "₹1,349.00",
+    status: "Completed",
+  },
+  {
+    id: "ORD002",
+    user: "Demo User 2",
+    symbol: "TCS",
+    type: "SELL",
+    quantity: 2,
+    price: "₹3,450.00",
+    status: "Pending",
+  },
+  {
+    id: "ORD003",
+    user: "Demo User 3",
+    symbol: "INFY",
+    type: "BUY",
+    quantity: 4,
+    price: "₹1,850.00",
+    status: "Completed",
+  },
+];
+
+export default function AdminOrdersPage() {
+  return (
+    <main className="min-h-screen space-y-6 bg-[#F6F8FB] p-4 text-slate-900 sm:p-8">
+      <header className="rounded-2xl bg-[#172B4D] p-6 text-white">
+        <p className="text-sm text-blue-200">India Trade Pro</p>
+        <h1 className="mt-2 text-2xl font-bold">Trading Orders</h1>
+        <p className="mt-2 text-sm text-slate-300">
+          Buy and Sell Order Management
+        </p>
+        <span className="mt-4 inline-block rounded-full bg-amber-400/20 px-3 py-1 text-xs text-amber-300">
+          DEMO DATA
+        </span>
+      </header>
+
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ["Total Orders", "3"],
+          ["Buy Orders", "2"],
+          ["Sell Orders", "1"],
+          ["Pending Orders", "1"],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl bg-white p-5 shadow-sm">
+            <p className="text-xs text-slate-500">{label}</p>
+            <p className="mt-2 text-2xl font-bold">{value}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="rounded-xl bg-white p-4 shadow-sm">
+        <h2 className="mb-4 text-lg font-bold">Order History</h2>
+
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <div
+              key={order.id}
+              className="rounded-xl border border-slate-200 p-4"
+            >
+              <div className="flex justify-between gap-3">
+                <div>
+                  <h3 className="font-bold">{order.symbol}</h3>
+                  <p className="text-xs text-slate-500">
+                    {order.id} · {order.user}
+                  </p>
+                </div>
+
+                <span className={`text-xs font-bold ${
+                  order.type === "BUY"
+                    ? "text-emerald-600"
+                    : "text-red-600"
+                }`}>
+                  {order.type}
+                </span>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-slate-500">Quantity</p>
+                  <p className="mt-1 font-semibold">{order.quantity}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Order Price</p>
+                  <p className="mt-1 font-semibold">{order.price}</p>
+                </div>
+              </div>
+
+              <p className="mt-3 text-xs text-amber-600">
+                Status: {order.status}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <p className="rounded-xl bg-amber-50 p-4 text-xs text-amber-800">
+        Demo orders only. No real stock orders are placed or executed.
+      </p>
+    </main>
+  );
+}
